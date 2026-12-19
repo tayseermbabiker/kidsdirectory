@@ -115,6 +115,7 @@ write('index.html', htmlShell({
 
     <div class="section">
       <div class="section-header"><h2>Parent Guides</h2></div>
+      ${CITIES.map(c => `<p><a href="/${c.slug}/summer-camps-after-school" ${LINK}>Summer camps 2027 in ${c.name}: dates and prices</a></p>`).join('')}
       ${GUIDES.map(g => `<p><a href="${g.path}" ${LINK}>${escHtml(g.title)}</a></p>`).join('')}
     </div>
     <div id="home-news"></div>

@@ -671,3 +671,32 @@ img { max-width: 100%; display: block; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* === CAMP PLANNING BLOCKS === */
+.guide-block h2 { font-size: 1.35rem; margin: 32px 0 12px; }
+.guide-block p, .guide-block li { color: #414A66; line-height: 1.75; max-width: 800px; }
+.guide-block p { margin-bottom: 12px; }
+.guide-block ul { margin: 0 0 12px 20px; }
+.guide-block a { color: var(--teal); font-weight: 600; text-decoration: underline; }
+.jump-links { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.key-dates { border-top: 1px solid var(--line); max-width: 900px; }
+.key-dates div { display: grid; grid-template-columns: 190px 1fr; gap: 20px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.key-dates dt { font-weight: 700; color: var(--navy); }
+.key-dates dd { color: #414A66; }
+.guide-block .callout { background: #FDECC3; color: var(--navy); border-radius: 12px; padding: 16px 20px; margin: 20px 0 0; max-width: 900px; }
+.camp-table { width: 100%; border-collapse: collapse; margin-top: 16px; font-size: 0.93rem; }
+.camp-table th, .camp-table td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--line); color: #414A66; line-height: 1.55; }
+.camp-table thead th { color: var(--navy); font-size: 0.85rem; border-bottom: 2px solid var(--navy); }
+.camp-table tbody th { width: 38%; font-weight: 700; color: var(--navy); }
+.camp-table tbody th span { display: block; font-weight: 400; color: #414A66; margin-top: 2px; }
+.camp-table td { width: 21%; }
+#listings, #prices, #planning { scroll-margin-top: 80px; }
+@media (max-width: 768px) {
+  .key-dates div { grid-template-columns: 1fr; gap: 2px; }
+  .camp-table thead { display: none; }
+  .camp-table, .camp-table tbody, .camp-table tr, .camp-table th, .camp-table td { display: block; }
+  .camp-table tr { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
+  .camp-table tbody th, .camp-table td { width: auto; padding: 0; border: none; }
+  .camp-table td { margin-top: 8px; }
+  .camp-table td::before { content: attr(data-label) ': '; font-weight: 600; color: var(--navy); }
+}

@@ -1,5 +1,6 @@
 const fetch = require('node-fetch');
 const { cleanBusiness } = require('../../lib/shared');
+const { renderCampGuide } = require('../../lib/camps');
 const { bizPath, renderBizCard, catIcon, CATS } = require('../../public/js/card');
 const { notFound, redirect } = require('../../lib/responses');
 const INTROS = require('../../lib/intros');
@@ -273,9 +274,10 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
   }
   filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.review_count || 0) - (a.review_count || 0));
 
-  const seoTitle = getSeoTitle(catName, cityName, city);
-  const title = `${seoTitle} | KiddosCompass`;
-  const metaDesc = SEO_DESCRIPTIONS[catName] ? SEO_DESCRIPTIONS[catName](loc) : `Find the best ${catName.toLowerCase()} in ${loc} with ratings, reviews, and hours.`;
+  const campGuide = catSlug === 'summer-camps-after-school' ? renderCampGuide(citySlug, businesses, bizPath) : null;
+  const seoTitle = campGuide ? campGuide.h1 : getSeoTitle(catName, cityName, city);
+  const title = campGuide ? campGuide.title : `${seoTitle} | KiddosCompass`;
+  const metaDesc = campGuide ? campGuide.metaDesc : SEO_DESCRIPTIONS[catName] ? SEO_DESCRIPTIONS[catName](loc) : `Find the best ${catName.toLowerCase()} in ${loc} with ratings, reviews, and hours.`;
   const canonical = `${SITE_URL}/${citySlug}/${catSlug}`;
   const heroImg = CAT_HERO_IMGS[catName] || '';
 
@@ -296,7 +298,7 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
   };
 
   // JSON-LD: FAQPage
-  const faqs = faqsFor(catName, citySlug);
+  const faqs = campGuide ? campGuide.faqs : faqsFor(catName, citySlug);
   const jsonLdScripts = [itemListJsonLd, breadcrumbLd([
     ['Home', '/'],
     ...(isAllCities ? [] : [[cityName, `/${citySlug}`]]),
@@ -374,12 +376,15 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
     </div>
     ${localIntro}
     ${guideCallout}
-    <div class="section">
+    ${campGuide ? campGuide.above : ''}
+    <div class="section" id="listings">
+      ${campGuide ? `<h2 style="margin-bottom:18px;">All camps and after-school programs near ${escHtml(cityName)}</h2>` : ''}
       ${filtersHtml}
       <div class="biz-grid" id="results-grid">
         ${cardsHtml}
       </div>
     </div>
+    ${campGuide ? campGuide.below : ''}
     ${faqHtml}
     ${relatedLinks}`;
 
