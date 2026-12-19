@@ -174,7 +174,7 @@ function renderProfile(f, businesses) {
         <h2>About ${esc(f.name)}</h2>
         <p>${esc(aboutText(f, rows, locality, state))}</p>
         ${svc.tags.length ? `<div class="biz-card-tags">${svc.tags.map(t => `<span class="tag tint-${cat.tint}">${esc(t)}</span>`).join('')}</div>` : ''}
-        ${f.price_note ? `<p><strong>Price guide:</strong> ${esc(f.price_note)}. Estimate only; confirm with the business.</p>` : ''}
+        ${f.price_note ? `<p><strong>Price guide:</strong> ${esc(f.price_note)}. ${f.price_note.startsWith('~') ? 'Estimate only; confirm' : 'Confirm'} with the business.</p>` : ''}
         <div class="panel-foot">
           ${collected ? `<span>Details collected: ${collected}</span>` : ''}
           <a href="mailto:hello@kiddoscompass.com?subject=${encodeURIComponent('Edit suggestion for ' + f.name)}&amp;body=${encodeURIComponent(`Listing: ${pageUrl}\nWhat needs updating:\n`)}">Suggest an edit</a>
