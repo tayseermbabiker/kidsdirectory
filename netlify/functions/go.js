@@ -1,7 +1,8 @@
 const fetch = require('node-fetch');
 
-const AIRTABLE_API_KEY = process.env.AIRTABLE_API_KEY;
-const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID;
+const { cleanBusiness, getState, getLocality, bizPath, isIndexable, CATEGORY_SLUGS } = require('../../lib/shared');
+const { notFound, redirect } = require('../../lib/responses');
+
 const SITE_URL = process.env.URL || 'https://kiddoscompass.com';
 
 let cachedBusinesses = null;
@@ -15,7 +16,7 @@ async function loadBusinesses() {
   const res = await fetch(`${SITE_URL}/businesses.json`);
   if (!res.ok) return null;
   const data = await res.json();
-  cachedBusinesses = data.businesses || [];
+  cachedBusinesses = (data.businesses || []).map(cleanBusiness);
   cacheTime = Date.now();
   return cachedBusinesses;
 }
@@ -25,28 +26,10 @@ function escHtml(str) {
   return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function getState(city) {
-  return (city || '').toLowerCase() === 'baltimore' ? 'MD' : 'TX';
-}
-
 function mapsUrl(address, name, city) {
   const state = getState(city);
   const q = address || `${name}, ${city || 'Plano'}, ${state}`;
   return `https://www.google.com/maps/search/${encodeURIComponent(q)}`;
-}
-
-function getCatSlug(category) {
-  const map = {
-    'Tutoring & Learning Centers': 'tutoring-learning-centers',
-    'Kids Activities & Classes': 'kids-activities-classes',
-    'Birthday Party Venues': 'birthday-party-venues',
-    'Summer Camps & After School': 'summer-camps-after-school',
-    'Pediatric Dentists & Doctors': 'pediatric-dentists-doctors',
-    'Daycares & Preschools': 'daycares-preschools',
-    'Family-Friendly Restaurants': 'family-friendly-restaurants',
-    'Kids Haircuts & Clothing': 'kids-haircuts-clothing'
-  };
-  return map[category] || '';
 }
 
 // --- COMPARISON STATS ---
@@ -131,14 +114,8 @@ function cleanReviews(raw) {
 }
 
 exports.handler = async (event) => {
-  let id = event.queryStringParameters?.id;
-  if (!id) {
-    const pathMatch = event.path.match(/\/go\/(\w+)/);
-    if (pathMatch) id = pathMatch[1];
-  }
-  if (!id) {
-    return { statusCode: 400, body: 'Missing id' };
-  }
+  const path = event.path.replace(/\/+$/, '');
+  const legacyId = (path.match(/\/go\/(\w+)/) || [])[1];
 
   try {
     const businesses = await loadBusinesses();
@@ -146,21 +123,34 @@ exports.handler = async (event) => {
       return { statusCode: 500, body: 'Could not load businesses data' };
     }
 
-    const biz = businesses.find(b => b.id === id);
-    if (!biz) {
-      return { statusCode: 404, body: 'Business not found' };
+    // Old /go/{airtable-id} links permanently redirect to the readable URL.
+    if (legacyId) {
+      const target = businesses.find(b => b.id === legacyId);
+      return target ? redirect(bizPath(target)) : notFound();
     }
+
+    let biz = businesses.find(b => bizPath(b) === path);
+    if (!biz) {
+      // Business changed city or category since the link was shared.
+      const slug = path.split('/').pop();
+      const moved = businesses.filter(b => b.slug === slug);
+      return moved.length === 1 ? redirect(bizPath(moved[0])) : notFound();
+    }
+    const id = biz.id;
+    const indexable = isIndexable(biz);
+    const pageUrl = SITE_URL + bizPath(biz);
+    const absUrl = u => (u && u.startsWith('/') ? SITE_URL + u : u || '');
 
     // Upgrade Google image to HD
     if (biz.image_url && biz.image_url.includes('googleusercontent.com')) {
-      biz.image_url = biz.image_url.replace(/=[ws]\d+-h\d+[^&\s]*/, '=w800-h600-k-no');
+      biz = { ...biz, image_url: biz.image_url.replace(/=[ws]\d+-h\d+[^&\s]*/, '=w800-h600-k-no') };
     }
     const f = biz;
-    const categoryBiz = businesses.filter(b => b.category === f.category);
+    const categoryBiz = businesses.filter(b => b.category === f.category && b.city === f.city);
 
     const related = categoryBiz
       .filter(b => b.id !== id)
-      .sort((a, b) => (b.rating || 0) - (a.rating || 0))
+      .sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.review_count || 0) - (a.review_count || 0))
       .slice(0, 5);
 
     // --- PARSED DATA ---
@@ -273,7 +263,7 @@ exports.handler = async (event) => {
       </div>` : '';
 
     // --- MAP ---
-    const mapQuery = encodeURIComponent(f.address ? `${f.name}, ${f.address}` : `${f.name}, ${f.city || 'Plano'}, TX`);
+    const mapQuery = encodeURIComponent(f.address ? `${f.name}, ${f.address}` : `${f.name}, ${f.city || 'Plano'}, ${getState(f.city)}`);
     const mapHtml = `
       <div class="map-wrap">
         <iframe
@@ -286,11 +276,11 @@ exports.handler = async (event) => {
     // --- RELATED (enriched with tags) ---
     const relatedHtml = related.length > 0 ? `
       <div class="section related">
-        <h2>Compare Other ${escHtml(f.category)}</h2>
+        <h2>Compare Other ${escHtml(f.category)} in ${escHtml(f.city)}</h2>
         ${related.map(r => {
           const rSvc = parseServices(r.services);
           return `
-          <a href="/go/${r.id}" class="related-card">
+          <a href="${bizPath(r)}" class="related-card">
             ${r.image_url ? `<img src="${escHtml(r.image_url)}" alt="${escHtml(r.name)}" class="related-img" onerror="this.onerror=null;var d=document.createElement('div');d.className='related-img related-placeholder';d.textContent='${(r.name || '?')[0]}';this.replaceWith(d)">` : `<div class="related-img related-placeholder">${(r.name || '?')[0]}</div>`}
             <div class="related-info">
               <div class="related-name">${escHtml(r.name)}</div>
@@ -302,43 +292,60 @@ exports.handler = async (event) => {
       </div>` : '';
 
     // --- JSON-LD ---
-    const jsonLd = JSON.stringify({
+    // No aggregateRating: our ratings come from Google Maps, and Google's review
+    // snippet rules don't allow marking up ratings collected from other sites.
+    const locality = getLocality(f);
+    const catSlug = CATEGORY_SLUGS[f.category];
+    const citySlug = (f.city || 'plano').toLowerCase();
+    const jsonLd = JSON.stringify([{
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
       "name": f.name,
-      "description": f.take || f.description || '',
+      "description": f.description || f.take || undefined,
       "address": {
         "@type": "PostalAddress",
-        "streetAddress": f.address || '',
-        "addressLocality": f.city || 'Plano',
-        "addressRegion": getState(f.city)
+        "streetAddress": f.address ? f.address.split(',')[0] : undefined,
+        "addressLocality": locality,
+        "addressRegion": getState(f.city),
+        "postalCode": ((f.address || '').match(/(?:MD|TX)\s*(\d{5})/) || [])[1],
+        "addressCountry": "US"
       },
-      "telephone": f.phone || '',
-      "url": f.website || '',
-      "image": f.image_url || '',
-      "aggregateRating": f.rating ? {
-        "@type": "AggregateRating",
-        "ratingValue": f.rating,
-        "reviewCount": f.review_count || 1
-      } : undefined
-    });
+      "telephone": f.phone || undefined,
+      "url": f.website || pageUrl,
+      "image": absUrl(f.image_url) || undefined
+    }, {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "Home", "item": SITE_URL + '/' },
+        { "@type": "ListItem", "position": 2, "name": f.city, "item": `${SITE_URL}/${citySlug}` },
+        { "@type": "ListItem", "position": 3, "name": f.category, "item": `${SITE_URL}/${citySlug}/${catSlug}` },
+        { "@type": "ListItem", "position": 4, "name": f.name, "item": pageUrl }
+      ]
+    }]).replace(/</g, '\\u003c');
 
     // --- SEO META ---
     const state = getState(f.city);
-    const metaDesc = f.take || f.description || `${f.name} — ${f.category} in ${f.city}, ${state}. Reviews, hours, and details on KiddosCompass.`;
+    const metaDesc = (f.description || '').length >= 80
+      ? f.description
+      : `${f.name} in ${locality}, ${state}: ${[f.address && 'address', f.phone && 'phone', f.hours && 'opening hours', f.reviews && 'parent reviews'].filter(Boolean).join(', ') || 'details'} and similar ${f.category.toLowerCase()} nearby.`;
 
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${escHtml(f.name)} — ${escHtml(f.category)} in ${escHtml(f.city)}, ${state} | KiddosCompass</title>
+  <title>${escHtml(f.name)} — ${escHtml(f.category)} in ${escHtml(locality)}, ${state} | KiddosCompass</title>
   <meta name="description" content="${escHtml(metaDesc.substring(0, 160))}">
   <meta name="p:domain_verify" content="43b6c00437cdfe63d2f2ab5466adc0bd"/>
-  <link rel="canonical" href="${SITE_URL}/go/${id}">
-  <meta property="og:title" content="${escHtml(f.name)} — ${escHtml(f.category)} in ${escHtml(f.city)}, ${state} | KiddosCompass">
+  <link rel="canonical" href="${pageUrl}">
+  <meta property="og:url" content="${pageUrl}">
+  ${indexable ? '' : '<meta name="robots" content="noindex,follow">'}
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-PNP99V5QVF"></script>
+  <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','G-PNP99V5QVF');</script>
+  <meta property="og:title" content="${escHtml(f.name)} — ${escHtml(f.category)} in ${escHtml(locality)}, ${state} | KiddosCompass">
   <meta property="og:description" content="${escHtml(metaDesc.substring(0, 200))}">
-  ${f.image_url ? `<meta property="og:image" content="${escHtml(f.image_url)}">` : ''}
+  ${f.image_url ? `<meta property="og:image" content="${escHtml(absUrl(f.image_url))}">` : ''}
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
   <script type="application/ld+json">${jsonLd}</script>
   <style>
@@ -493,12 +500,12 @@ exports.handler = async (event) => {
     <div class="breadcrumb">
       <a href="/">Home</a><span>/</span>
       <a href="/${(f.city || 'plano').toLowerCase()}">${escHtml(f.city || 'Plano')}</a><span>/</span>
-      <a href="/${(f.city || 'plano').toLowerCase()}/${escHtml(getCatSlug(f.category))}">${escHtml(f.category || '')}</a>
+      <a href="/${(f.city || 'plano').toLowerCase()}/${CATEGORY_SLUGS[f.category]}">${escHtml(f.category || '')}</a>
     </div>
 
     <div class="cat-badge">${escHtml(f.category || '')}</div>
     <h1>${escHtml(f.name)}</h1>
-    <p class="subtitle">${escHtml(f.address || (f.city || 'Plano') + ', ' + state)}</p>
+    <p class="subtitle">${escHtml(f.address || locality + ', ' + state)}</p>
 
     ${ratingHtml}
 
@@ -522,7 +529,7 @@ exports.handler = async (event) => {
     ${isFranchise ? takeHtml : ''}
     ${compHtml}
     ${glanceHtml}
-    ${f.description ? `<div class="section"><h2>About ${escHtml(f.name)}</h2><p class="about-text">${f.description.replace(/\n/g, '<br>')}</p></div>` : ''}
+    ${f.description ? `<div class="section"><h2>About ${escHtml(f.name)}</h2><p class="about-text">${escHtml(f.description)}</p></div>` : ''}
     ${isFranchise ? expectHtml : ''}
     ${isFranchise ? fitHtml : ''}
     ${isFranchise ? comparesHtml : ''}
@@ -533,7 +540,7 @@ exports.handler = async (event) => {
   </div>
 
   <div class="page-meta">
-    ${f.scraped_at ? `<span>Last verified: ${new Date(f.scraped_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>` : ''}
+    ${f.scraped_at ? `<span>Listing details collected: ${new Date(f.scraped_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}</span>` : ''}
     <a href="mailto:hello@kiddoscompass.com?subject=Edit suggestion for ${encodeURIComponent(f.name)}&body=Business: ${encodeURIComponent(f.name)}%0AWhat needs updating:%0A" class="meta-link">Suggest an edit</a>
     <button onclick="sharePage()" style="background:none;border:none;color:#6A6A6A;font-size:0.75rem;cursor:pointer;text-decoration:underline;padding:0;">Share this page</button>
   </div>
@@ -616,7 +623,7 @@ exports.handler = async (event) => {
     return {
       statusCode: 200,
       headers: {
-        'Content-Type': 'text/html',
+        'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'public, max-age=3600, s-maxage=86400'
       },
       body: html

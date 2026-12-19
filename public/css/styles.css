@@ -323,7 +323,6 @@ img { max-width: 100%; display: block; }
   color: #fff;
   margin-bottom: 8px;
   line-height: 1.15;
-  white-space: nowrap;
   text-shadow: 0 2px 12px rgba(0,0,0,0.3);
 }
 
@@ -1148,3 +1147,8 @@ img { max-width: 100%; display: block; }
 .faq-answer p {
   margin: 0;
 }
+
+/* Headline now names all three areas, so it must wrap and stay centered */
+.hero h1 { max-width: 760px; margin-left: auto; margin-right: auto; white-space: normal; text-wrap: balance; }
+.breadcrumb--light { color: rgba(255,255,255,0.85); }
+.footer-links { flex-wrap: wrap; justify-content: center; }

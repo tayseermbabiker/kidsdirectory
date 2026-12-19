@@ -149,7 +149,7 @@ async function scrapeGoogleMaps(context, query, category) {
           let reviewCount = null;
           if (reviewMatch) {
             // Take the second number if present (first is rating), otherwise first
-            const nums = ratingLabel.match(/[\d,]+/g);
+            const nums = ratingLabel.match(/\d+(?:[.,]\d+)*/g);
             if (nums && nums.length >= 2) {
               reviewCount = parseInt(nums[1].replace(/,/g, ''));
             }

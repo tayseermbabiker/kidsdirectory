@@ -2,11 +2,16 @@ require('dotenv').config();
 const fetch = require('node-fetch');
 const fs = require('fs');
 const path = require('path');
+const { cleanBusiness, bizPath, isIndexable, CATEGORY_SLUGS } = require('../lib/shared');
 
 const AIRTABLE_API_KEY = process.env.AIRTABLE_API_KEY;
 const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID;
 const TABLE = 'Businesses';
 const SITE_URL = 'https://kiddoscompass.com';
+
+// Bump when page templates or intros change. lastmod must reflect real changes:
+// Google ignores it on sites that stamp every URL with today's date.
+const CONTENT_UPDATED = '2026-12-19';
 
 // Upgrade Google Maps image URLs to higher resolution
 function upgradeGoogleImage(url) {
@@ -54,6 +59,7 @@ async function exportBusinesses() {
     const res = await fetch(url, {
       headers: { Authorization: `Bearer ${AIRTABLE_API_KEY}` }
     });
+    if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
     const data = await res.json();
     records.push(...(data.records || []));
     offset = data.offset || null;
@@ -61,7 +67,7 @@ async function exportBusinesses() {
 
   const businesses = records.map(r => {
     const loc = normalizeCity(r.fields.city, r.fields.neighborhood);
-    return {
+    return cleanBusiness({
     id: r.id,
     name: r.fields.name || '',
     slug: r.fields.slug || '',
@@ -89,7 +95,7 @@ async function exportBusinesses() {
     business_type: r.fields.business_type || 'local',
     vote_count: r.fields.vote_count || 0,
     scraped_at: r.fields.scraped_at || ''
-  }});
+  })});
 
   const output = {
     success: true,
@@ -104,51 +110,28 @@ async function exportBusinesses() {
   console.log(`Exported ${businesses.length} businesses to public/businesses.json`);
 
   // Generate sitemap.xml
-  const today = new Date().toISOString().split('T')[0];
-  const categories = [
-    'tutoring-learning-centers',
-    'kids-activities-classes',
-    'birthday-party-venues',
-    'summer-camps-after-school',
-    'pediatric-dentists-doctors',
-    'daycares-preschools',
-    'family-friendly-restaurants',
-    'kids-haircuts-clothing'
+  const cities = ['plano', 'frisco', 'baltimore'];
+  const categories = Object.values(CATEGORY_SLUGS);
+  const indexable = businesses.filter(isIndexable);
+  const urls = [
+    ['/', CONTENT_UPDATED],
+    ['/guides/frisco-tutoring', CONTENT_UPDATED],
+    ...cities.map(c => [`/${c}`, CONTENT_UPDATED]),
+    ...cities.flatMap(c => categories.map(cat => [`/${c}/${cat}`, CONTENT_UPDATED])),
+    ...categories.map(cat => [`/all/${cat}`, CONTENT_UPDATED]),
+    ['/faq', CONTENT_UPDATED],
+    ['/about', CONTENT_UPDATED],
+    // Thin profiles are noindex (see isIndexable) so they stay out of the sitemap.
+    ...indexable.map(b => [bizPath(b), b.scraped_at > CONTENT_UPDATED ? b.scraped_at : CONTENT_UPDATED])
   ];
-
-  let sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+  const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>${SITE_URL}/</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
-  <url>
-    <loc>${SITE_URL}/guides/frisco-tutoring</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-  </url>
-${['plano', 'frisco', 'baltimore'].map(city => categories.map(cat => `  <url>
-    <loc>${SITE_URL}/${city}/${cat}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>`).join('\n')).join('\n')}
-${businesses.map(b => `  <url>
-    <loc>${SITE_URL}/go/${b.id}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>`).join('\n')}
-</urlset>`;
-  // NOTE: /go/{id} pages are full business profile pages (hours, reviews,
-  // "what to expect", comparisons) — real indexable content, NOT redirects.
-  // They are kept in the sitemap and indexable on purpose.
+${urls.map(([loc, lastmod]) => `  <url><loc>${SITE_URL}${loc}</loc><lastmod>${lastmod}</lastmod></url>`).join('\n')}
+</urlset>
+`;
 
   fs.writeFileSync(path.join(publicDir, 'sitemap.xml'), sitemap);
-  console.log(`Generated sitemap.xml with ${1 + categories.length * 3 + businesses.length} URLs`);
+  console.log(`Generated sitemap.xml with ${urls.length} URLs (${indexable.length} indexable profiles, ${businesses.length - indexable.length} noindex)`);
 }
 
-exportBusinesses().catch(console.error);
+exportBusinesses().catch(err => { console.error(err); process.exit(1); });

@@ -1,8 +1,12 @@
 [build]
-  command = "npm run download:images"
+  command = "npm run download:images && npm run build:pages"
   publish = "public"
   functions = "netlify/functions"
 
+[functions]
+  included_files = ["public/404.html"]
+
+# Old business URLs: the function answers with a 301 to the readable URL
 [[redirects]]
   from = "/go/*"
   to = "/.netlify/functions/go"
@@ -51,6 +55,22 @@
   to = "/.netlify/functions/pages"
   status = 200
 
+# Business profile pages (city/category/business)
+[[redirects]]
+  from = "/plano/:category/:slug"
+  to = "/.netlify/functions/go"
+  status = 200
+
+[[redirects]]
+  from = "/frisco/:category/:slug"
+  to = "/.netlify/functions/go"
+  status = 200
+
+[[redirects]]
+  from = "/baltimore/:category/:slug"
+  to = "/.netlify/functions/go"
+  status = 200
+
 # Category pages (city/category)
 [[redirects]]
   from = "/plano/*"
@@ -72,24 +92,5 @@
   to = "/.netlify/functions/pages"
   status = 200
 
-# Legal pages
-[[redirects]]
-  from = "/privacy"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/terms"
-  to = "/index.html"
-  status = 200
-
-[[redirects]]
-  from = "/about"
-  to = "/index.html"
-  status = 200
-
-# SPA fallback
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# No catch-all: unknown URLs must return public/404.html with a real 404 status.
+# /faq, /about, /privacy, /terms and /saved are static files from scripts/build-pages.js.

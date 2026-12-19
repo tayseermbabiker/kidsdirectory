@@ -8,7 +8,7 @@ on:
 
 jobs:
   send-alerts:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright has no build for ubuntu-26.04 (what "latest" now means)
     timeout-minutes: 5
 
     steps:

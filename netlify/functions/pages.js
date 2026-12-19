@@ -1,4 +1,8 @@
 const fetch = require('node-fetch');
+const { cleanBusiness, bizPath } = require('../../lib/shared');
+const { notFound, redirect } = require('../../lib/responses');
+const INTROS = require('../../lib/intros');
+const FAQ_DATA = require('../../lib/faq');
 
 const SITE_URL = process.env.URL || 'https://kiddoscompass.com';
 
@@ -11,7 +15,7 @@ async function loadBusinesses() {
   const res = await fetch(`${SITE_URL}/businesses.json`);
   if (!res.ok) return [];
   const data = await res.json();
-  cachedBusinesses = data.businesses || [];
+  cachedBusinesses = (data.businesses || []).map(cleanBusiness);
   cacheTime = Date.now();
   return cachedBusinesses;
 }
@@ -83,87 +87,32 @@ const SEO_PARAGRAPHS = {
   'Kids Haircuts & Clothing': "Keep your little ones looking their best with our directory of kids' haircuts and clothing in Plano, Frisco, and Baltimore. We feature specialized salons that know how to handle wiggly clients and local boutiques that carry everything from everyday playwear to special occasion outfits. Whether it's time for a back-to-school trim or a new wardrobe, find the top-rated local shops right here."
 };
 
-// City-specific context phrases so each city page has unique on-page copy
-// (avoids near-duplicate content across /plano, /frisco, /baltimore).
-const CITY_CONTEXT = {
-  plano: 'Plano, TX — a family-focused suburb north of Dallas known for its strong schools and neighborhoods like Willow Bend, Legacy West, and West Plano',
-  frisco: 'Frisco, TX — one of the fastest-growing family cities in North Texas, spanning Phillips Creek Ranch, Starwood, and the area around The Star and PGA Frisco',
-  baltimore: 'the Greater Baltimore, MD area, including Howard County, Baltimore County, Anne Arundel County, and Harford County'
+// Questions that name one city only belong on that city's page.
+const CITY_TERMS = {
+  plano: /plano/i,
+  frisco: /frisco/i,
+  baltimore: /baltimore|howard county|columbia|towson|annapolis|anne arundel|harford|ellicott/i
 };
-const ALL_CITIES_CONTEXT = 'Plano and Frisco, TX and the Greater Baltimore, MD area';
+function faqsFor(catName, citySlug) {
+  const faqs = FAQ_DATA[catName] || [];
+  if (citySlug === 'all') return faqs;
+  return faqs.filter(f => {
+    const text = f.q + ' ' + f.a;
+    const named = Object.keys(CITY_TERMS).filter(c => CITY_TERMS[c].test(text));
+    return !named.length || named.includes(citySlug);
+  });
+}
 
-// One practical "what to look for" sentence per category, used in the intro.
-const CAT_INTRO_HOOK = {
-  'Tutoring & Learning Centers': 'Whether your child needs to catch up, get ahead, or prep for the STAAR or SAT, these centers cover everything from one-on-one tutoring to small-group enrichment.',
-  'Kids Activities & Classes': 'From soccer and gymnastics to art, music, and coding clubs, these programs help kids build skills and confidence outside the classroom.',
-  'Birthday Party Venues': 'From indoor play centers and trampoline parks to art studios and private party rooms, these venues handle the setup, entertainment, and cleanup for you.',
-  'Summer Camps & After School': 'Compare full-day summer camps, specialty STEM and sports programs, and after-school care that keeps kids busy when school is out.',
-  'Pediatric Dentists & Doctors': 'Each provider below focuses on making checkups, cleanings, and visits calm and kid-friendly — from first teeth through the teen years.',
-  'Daycares & Preschools': 'Compare Montessori, play-based, and faith-based programs by licensing, hours, and the age ranges that fit your family’s routine.',
-  'Family-Friendly Restaurants': 'These spots welcome kids with dedicated menus, high chairs, and room to move, so the whole family can actually enjoy the meal.',
-  'Kids Haircuts & Clothing': 'From first-haircut salons that know how to handle squirmy toddlers to boutiques for everyday and special-occasion outfits.'
-};
-
-// Builds a unique, hyper-local intro (H2 + paragraph) for each city/category
-// page. Placed above the listings so Google sees substantial unique content.
-function buildLocalIntro({ catName, cityName, stateAbbr, citySlug, count, topBiz, isAllCities }) {
-  if (!count) return '';
-  const catLower = catName.toLowerCase();
-  const cityLabel = isAllCities ? 'Plano, Frisco & Baltimore' : `${cityName}${stateAbbr ? ', ' + stateAbbr : ''}`;
-  const context = isAllCities ? ALL_CITIES_CONTEXT : (CITY_CONTEXT[citySlug] || cityLabel);
-  const heading = isAllCities
-    ? `${catName} Across Plano, Frisco &amp; Baltimore: What Parents Should Know`
-    : `${escHtml(catName)} in ${escHtml(cityLabel)}: What Parents Should Know`;
-  const ratedPrefix = (topBiz && (topBiz.rating || 0) >= 4) ? 'top-rated ' : '';
-  const favorite = (topBiz && (topBiz.rating || 0) >= 4.5)
-    ? ` Local favorites like ${escHtml(topBiz.name)} lead the list.`
-    : '';
-  const hook = CAT_INTRO_HOOK[catName] || '';
-  const para = `Looking for the best ${escHtml(catLower)} in ${escHtml(cityLabel)}? KiddosCompass has rounded up ${count} ${ratedPrefix}${escHtml(catLower)} across ${escHtml(context)}.${favorite} ${escHtml(hook)} Every listing below is ranked by real parent ratings and reviews, so you can compare options and find the right fit for your family.`;
+function introHtml(text, count) {
   return `
     <div class="section" style="padding-bottom:0;">
-      <h2 style="font-family:'Poppins',sans-serif;font-size:1.25rem;font-weight:600;margin-bottom:10px;">${heading}</h2>
-      <p style="font-size:0.92rem;color:#4A4A4A;line-height:1.75;max-width:760px;">${para}</p>
+      <p style="font-size:0.95rem;color:#4A4A4A;line-height:1.8;max-width:760px;">${escHtml(text.replace('{n}', count))}</p>
     </div>`;
 }
 
-const FAQ_DATA = {
-  'Tutoring & Learning Centers': [
-    { q: 'What are the best tutoring centers for kids in Plano TX?', a: 'Top-rated tutoring centers in Plano include Kumon, Mathnasium, Sylvan Learning, and C2 Education. Browse our full list with ratings, reviews, and hours to find the best fit for your child.' },
-    { q: 'Kumon vs Mathnasium — which is better for my child?', a: 'Kumon focuses on self-paced worksheets building foundational math and reading skills. Mathnasium uses customized learning plans with in-center instruction. Kumon is better for building discipline; Mathnasium is better for kids who need more hands-on help.' },
-    { q: 'How much does tutoring cost in Plano and Frisco?', a: 'Rates typically range from $40 to $80 per hour depending on the subject complexity and whether it is a private tutor or a learning center. Monthly center programs like Kumon run $150-$300/month.' },
-    { q: 'What age should kids start tutoring?', a: 'Most learning centers accept kids as young as 3-4 for early reading and math programs. The best time to start depends on your child — if they are struggling or need enrichment, earlier is better.' }
-  ],
-  'Kids Activities & Classes': [
-    { q: 'What are the best swim lessons for toddlers in Plano TX?', a: 'Popular swim schools in Plano include Emler Swim School, Goldfish Swim School, and SafeSplash. Most accept kids from 4 months old. Look for small class sizes and warm water pools.' },
-    { q: 'What age should kids start martial arts?', a: 'Most martial arts studios offer classes for kids as young as 3-4 years old. Starting early helps with discipline, coordination, and confidence. Many studios offer a free trial class.' },
-    { q: 'Are there kids coding or robotics classes near Frisco TX?', a: 'Yes! Frisco has several STEM-focused programs including Code Ninjas, Snapology, and various robotics clubs. These are great for kids interested in technology and engineering.' }
-  ],
-  'Birthday Party Venues': [
-    { q: 'What are the best birthday party places for kids in Plano TX?', a: 'Popular party venues in Plano include trampoline parks, bowling alleys, pottery studios, and indoor play centers. Many offer all-inclusive party packages starting around $200-$400.' },
-    { q: 'How much does a kids birthday party venue cost?', a: 'Party packages typically range from $200-$500 depending on the venue, number of kids, and add-ons. Trampoline parks and play centers are usually the most affordable options.' }
-  ],
-  'Summer Camps & After School': [
-    { q: 'What are the best summer camps in Howard County MD?', a: 'Howard County offers excellent summer camps through Recreation & Parks, the YMCA, and private providers. Options include STEM camps, sports camps, art camps, and nature camps in Columbia and Ellicott City.' },
-    { q: 'How much does summer camp cost in Plano TX?', a: 'Summer camp costs in Plano vary: city-run camps start around $150-$250/week, while specialty camps (STEM, sports, arts) can run $300-$500/week. Many offer early bird discounts.' }
-  ],
-  'Pediatric Dentists & Doctors': [
-    { q: 'When should my child first see a dentist?', a: 'The American Academy of Pediatric Dentistry recommends a first dental visit by age 1 or within 6 months of the first tooth. Early visits help prevent cavities and build comfort with dental care.' },
-    { q: 'Pediatric dentist vs family dentist — which is better for kids?', a: 'Pediatric dentists complete 2-3 extra years of training specifically for children. Their offices are kid-friendly with smaller equipment. For anxious kids or those under 5, a pediatric dentist is usually the better choice.' }
-  ],
-  'Daycares & Preschools': [
-    { q: 'How do I choose the right daycare for my toddler?', a: 'Key factors: staff-to-child ratio (ideally 1:3 for infants, 1:4 for toddlers), licensing and accreditation, cleanliness, curriculum approach, location, and hours. Always visit in person and trust your instincts.' },
-    { q: 'Montessori vs traditional preschool — what is the difference?', a: 'Montessori emphasizes self-directed learning, mixed-age classrooms, and hands-on materials. Traditional preschool is more teacher-led with structured activities and same-age groups. Neither is universally better — it depends on your child.' }
-  ],
-  'Family-Friendly Restaurants': [
-    { q: 'What are the best kid-friendly restaurants in Plano TX?', a: 'Plano has many family-friendly options ranging from casual chains to local favorites. Look for restaurants with kids menus, high chairs, outdoor seating, and play areas.' },
-    { q: 'Are there restaurants with play areas for kids near me?', a: 'Some restaurants in our listings feature indoor or outdoor play areas. Filter by your city and check individual listings for amenities and parent tips.' }
-  ],
-  'Kids Haircuts & Clothing': [
-    { q: 'Where should I take my toddler for their first haircut?', a: 'Kids hair salons are designed for first haircuts — they have fun chairs, cartoons, and patient stylists. They are much better than regular barbershops for nervous toddlers. Check our listings for kids salons near you.' },
-    { q: 'Kids salon vs regular barbershop — which is better?', a: 'Kids salons specialize in children with entertainment, kid-sized chairs, and experience with wiggly toddlers. Regular barbershops are fine for older kids (6+) who can sit still. For first haircuts, always go kids salon.' }
-  ]
-};
+const GUIDES = [
+  { path: '/guides/frisco-tutoring', title: "Reading & Math Tutoring in Frisco: A Parent's Guide", city: 'frisco', category: 'Tutoring & Learning Centers' }
+];
 
 const CAT_COLORS = ['teal', 'coral', 'golden', 'purple', 'sky', 'teal', 'coral', 'golden'];
 
@@ -238,7 +187,7 @@ function renderBizCard(biz) {
   const stateAbbr = cityObj ? cityObj.state : getState(biz.city);
 
   return `
-    <a href="/go/${biz.id}" class="biz-card">
+    <a href="${bizPath(biz)}" class="biz-card">
       <div class="biz-card-img-wrap">
         <img class="biz-card-img" src="${escHtml(imgSrc)}" alt="${escHtml(biz.name)}" loading="lazy" onerror="this.onerror=null;this.src='${escHtml(CAT_FALLBACK_IMGS[biz.category] || '')}'">
         ${favBadge || ratingBadge}
@@ -257,7 +206,7 @@ function renderBizCard(biz) {
 }
 
 // --- Shared HTML shell ---
-function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScripts }) {
+function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScripts, noindex }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -272,18 +221,19 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
   </script>
   <title>${escHtml(title)}</title>
   <meta name="description" content="${escHtml(metaDesc.substring(0, 160))}">
-  <link rel="canonical" href="${canonical}">
+  ${canonical ? `<link rel="canonical" href="${canonical}">` : ''}
+  ${noindex ? '<meta name="robots" content="noindex,follow">' : ''}
   <meta name="google-site-verification" content="IbUt71eLwWLF19TF9Av1E2ptVsgvC2PjmO0pDt6u32Q" />
   <meta name="p:domain_verify" content="43b6c00437cdfe63d2f2ab5466adc0bd"/>
   <meta property="og:title" content="${escHtml(title)}">
   <meta property="og:description" content="${escHtml(metaDesc.substring(0, 200))}">
-  <meta property="og:url" content="${canonical}">
+  ${canonical ? `<meta property="og:url" content="${canonical}">` : ''}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="KiddosCompass">
   ${ogImage ? `<meta property="og:image" content="${escHtml(ogImage)}">` : ''}
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
-  ${(jsonLdScripts || []).map(s => `<script type="application/ld+json">${JSON.stringify(s)}</script>`).join('\n  ')}
+  ${(jsonLdScripts || []).map(s => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n  ')}
 </head>
 <body>
   <nav class="nav">
@@ -298,11 +248,24 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
         <a href="/frisco">Frisco</a>
         <a href="/baltimore">Baltimore</a>
         <a href="/faq">FAQ</a>
+        <a href="/guides/frisco-tutoring">Guides</a>
+        <button class="nav-search-btn" id="nav-search-btn" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
         <a href="/saved" class="nav-saved"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>Saved</a>
         <a href="/#subscribe" class="nav-signup">Sign Up</a>
       </div>
     </div>
   </nav>
+
+  <div class="search-overlay" id="search-overlay">
+    <div class="search-overlay-inner">
+      <div class="search-overlay-bar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        <input type="text" id="global-search-input" placeholder="Search by name, category, or ZIP code..." autocomplete="off">
+        <button class="search-overlay-close" id="search-overlay-close">&times;</button>
+      </div>
+      <div class="search-overlay-results" id="search-overlay-results"></div>
+    </div>
+  </div>
 
   <div id="app">
     ${bodyContent}
@@ -316,6 +279,7 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
         <a href="/frisco">Frisco</a>
         <a href="/baltimore">Baltimore</a>
         <a href="/faq">FAQ</a>
+        <a href="/guides/frisco-tutoring">Frisco Tutoring Guide</a>
         <a href="/saved">Saved Places</a>
       </div>
       <div class="footer-legal">
@@ -331,6 +295,16 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
   <script src="/js/app.js"></script>
 </body>
 </html>`;
+}
+
+function breadcrumbLd(items) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": items.map(([name, path], i) => ({
+      "@type": "ListItem", "position": i + 1, "name": name, "item": SITE_URL + path
+    }))
+  };
 }
 
 // --- CATEGORY PAGE ---
@@ -350,7 +324,7 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
   if (!isAllCities) {
     filtered = filtered.filter(b => b.city.toLowerCase() === citySlug || slugify(b.city) === citySlug);
   }
-  filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+  filtered.sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.review_count || 0) - (a.review_count || 0));
 
   const seoTitle = getSeoTitle(catName, cityName, city);
   const title = `${seoTitle} | KiddosCompass`;
@@ -370,13 +344,17 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
       "@type": "ListItem",
       "position": i + 1,
       "name": biz.name,
-      "url": `${SITE_URL}/go/${biz.id}`
+      "url": SITE_URL + bizPath(biz)
     }))
   };
 
   // JSON-LD: FAQPage
-  const faqs = FAQ_DATA[catName];
-  const jsonLdScripts = [itemListJsonLd];
+  const faqs = faqsFor(catName, citySlug);
+  const jsonLdScripts = [itemListJsonLd, breadcrumbLd([
+    ['Home', '/'],
+    ...(isAllCities ? [] : [[cityName, `/${citySlug}`]]),
+    [catName, `/${citySlug}/${catSlug}`]
+  ])];
   if (faqs && faqs.length) {
     jsonLdScripts.push({
       "@context": "https://schema.org",
@@ -405,57 +383,64 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
       </details>`).join('')}
     </div>` : '';
 
-  // Unique, hyper-local intro shown above the listings (SEO + UX).
-  const localIntro = buildLocalIntro({
-    catName, cityName, stateAbbr, citySlug, count: filtered.length,
-    topBiz: filtered[0], isAllCities
-  });
+  const introText = isAllCities
+    ? SEO_PARAGRAPHS[catName]
+    : INTROS[citySlug] && INTROS[citySlug][catSlug];
+  const localIntro = introText ? introHtml(introText, filtered.length) : '';
 
-  // Contextual link to a related in-depth guide, where one exists.
-  let guideCallout = '';
-  if (citySlug === 'frisco' && catName === 'Tutoring & Learning Centers') {
-    guideCallout = `
+  const guideCallout = GUIDES.filter(g => g.city === citySlug && g.category === catName).map(g => `
+    <div class="section" style="padding-top:20px;padding-bottom:0;">
+      <a href="${g.path}" style="display:block;max-width:760px;padding:14px 18px;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;text-decoration:none;color:#0F766E;font-weight:600;font-size:0.95rem;">Read next: ${escHtml(g.title)} &rarr;</a>
+    </div>`).join('');
+
+  // Cross-links: same category in the other cities, other categories in this city.
+  const linkStyle = 'style="display:inline-block;margin:0 14px 8px 0;color:#0F766E;font-size:0.88rem;"';
+  const relatedLinks = `
     <div class="section" style="padding-top:0;">
-      <a href="/guides/frisco-tutoring" style="display:block;max-width:760px;padding:14px 18px;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;text-decoration:none;color:#0F766E;font-weight:600;font-size:0.95rem;">📘 New: Reading &amp; Math Tutoring in Frisco — A Parent's Guide (how to choose, costs &amp; what to ask) &rarr;</a>
+      <h2 style="font-family:'Poppins',sans-serif;font-size:1.15rem;font-weight:600;margin-bottom:12px;">Keep browsing</h2>
+      <p>${CITIES.filter(c => c.slug !== citySlug).map(c => `<a ${linkStyle} href="/${c.slug}/${catSlug}">${escHtml(catName)} in ${c.name}</a>`).join('')}${
+        isAllCities ? '' : CATEGORIES.filter(c => c.slug !== catSlug).map(c => `<a ${linkStyle} href="/${citySlug}/${c.slug}">${escHtml(c.name)} in ${escHtml(cityName)}</a>`).join('')}</p>
     </div>`;
-  }
 
-  // Make the supporting bottom paragraph city-specific too, so the three city
-  // pages for a category aren't near-duplicates of each other.
-  const cityLabelForPara = isAllCities ? 'Plano, Frisco, and Baltimore' : `${cityName}${stateAbbr ? ', ' + stateAbbr : ''}`;
-  const seoPara = SEO_PARAGRAPHS[catName]
-    ? SEO_PARAGRAPHS[catName].replace(/Plano, Frisco,? and Baltimore/g, cityLabelForPara)
-    : '';
+  const hoods = city && city.neighborhoods ? city.neighborhoods : null;
+  const filtersHtml = `
+      <div class="filters-bar" id="category-filters" data-city="${citySlug}" data-category="${escHtml(catName)}">
+        ${hoods ? `<select class="filter-select" id="filter-hood" aria-label="Area"><option value="all">All Areas</option>${hoods.map(h => `<option value="${h}">${h}</option>`).join('')}</select>` : ''}
+        <select class="filter-select" id="filter-sort" aria-label="Sort">
+          <option value="rating">Highest Rated</option>
+          <option value="reviews">Most Reviews</option>
+          <option value="recommended">Most Recommended</option>
+          <option value="name">Name A-Z</option>
+        </select>
+      </div>`;
 
   const bodyContent = `
     ${heroImg ? `
     <div class="cat-hero">
       <div class="cat-hero-bg" style="background-image:url('${heroImg}')"></div>
       <div class="cat-hero-content">
-        <div class="breadcrumb breadcrumb--light"><a href="/">Home</a><span>/</span><a href="/${citySlug}">${breadcrumbCity}</a><span>/</span>${escHtml(catName)}</div>
+        <div class="breadcrumb breadcrumb--light"><a href="/">Home</a><span>/</span>${isAllCities ? breadcrumbCity : `<a href="/${citySlug}">${breadcrumbCity}</a>`}<span>/</span>${escHtml(catName)}</div>
         <h1>${escHtml(seoTitle)}</h1>
-        <p>${filtered.length} listings in ${escHtml(cityName)}</p>
+        <p id="results-count">${filtered.length} listings in ${escHtml(isAllCities ? loc : cityName)}</p>
       </div>
     </div>` : `
     <div class="page-header">
       <div class="page-header-inner">
-        <div class="breadcrumb"><a href="/">Home</a> / <a href="/${citySlug}">${breadcrumbCity}</a> / ${escHtml(catName)}</div>
+        <div class="breadcrumb"><a href="/">Home</a> / ${isAllCities ? breadcrumbCity : `<a href="/${citySlug}">${breadcrumbCity}</a>`} / ${escHtml(catName)}</div>
         <h1>${escHtml(seoTitle)}</h1>
-        <p>${filtered.length} listings in ${escHtml(cityName)}</p>
+        <p id="results-count">${filtered.length} listings in ${escHtml(isAllCities ? loc : cityName)}</p>
       </div>
     </div>`}
     ${localIntro}
     ${guideCallout}
     <div class="section">
-      <div class="biz-grid">
+      ${filtersHtml}
+      <div class="biz-grid" id="results-grid">
         ${cardsHtml}
       </div>
     </div>
-    ${seoPara ? `
-    <div class="section" style="padding-top:0;">
-      <p style="font-size:0.85rem;color:#6A6A6A;line-height:1.7;max-width:680px;">${seoPara}</p>
-    </div>` : ''}
-    ${faqHtml}`;
+    ${faqHtml}
+    ${relatedLinks}`;
 
   return htmlShell({ title, metaDesc, canonical, ogImage: heroImg, bodyContent, jsonLdScripts });
 }
@@ -488,7 +473,13 @@ function renderCityPageHTML(businesses, citySlug) {
       "name": cityName,
       "containedInPlace": { "@type": "State", "name": stateAbbr }
     }
-  }];
+  }, breadcrumbLd([['Home', '/'], [cityName, `/${citySlug}`]])];
+  const cityIntro = introHtml(INTROS[citySlug]._city, cityBiz.length);
+  const cityGuides = GUIDES.filter(g => g.city === citySlug).map(g => `
+      <div class="section" style="padding-top:0;">
+        <h2 style="font-family:'Poppins',sans-serif;font-size:1.15rem;font-weight:600;margin-bottom:10px;">Guides</h2>
+        <p><a href="${g.path}" style="color:#0F766E;font-weight:600;">${escHtml(g.title)}</a></p>
+      </div>`).join('');
 
   let sectionsHtml;
   if (neighborhoods) {
@@ -501,6 +492,7 @@ function renderCityPageHTML(businesses, citySlug) {
           <p>${cityBiz.length} listings across ${areaCount} areas</p>
         </div>
       </div>
+      ${cityIntro}
       ${neighborhoods.map(hood => {
         const hoodBiz = cityBiz.filter(b => b.neighborhood === hood);
         return `
@@ -535,6 +527,7 @@ function renderCityPageHTML(businesses, citySlug) {
           <p>${cityBiz.length} listings across all categories</p>
         </div>
       </div>
+      ${cityIntro}
       <div class="section">
         <div class="cat-grid">
           ${CATEGORIES.map((c, i) => {
@@ -554,19 +547,20 @@ function renderCityPageHTML(businesses, citySlug) {
       </div>`;
   }
 
-  return htmlShell({ title, metaDesc, canonical, bodyContent: sectionsHtml, jsonLdScripts });
+  return htmlShell({ title, metaDesc, canonical, bodyContent: sectionsHtml + cityGuides, jsonLdScripts });
 }
 
 // --- GUIDE PAGES ---
 // Evergreen, link-worthy long-form guides. Freshness is signalled with an
 // "Updated" stamp in the body (bump GUIDE_UPDATED when content changes) and
 // the sitemap lastmod — NOT a year in the title, so it never reads as stale.
-const GUIDE_UPDATED = 'June 2026';
-const GUIDE_UPDATED_ISO = '2026-06-22';
+const GUIDE_UPDATED = 'December 2026';
+const GUIDE_UPDATED_ISO = '2026-12-19';
+const GUIDE_PUBLISHED_ISO = '2026-06-22';
 
 function guideSection(heading, inner) {
   return `
-    <div class="section" style="padding-top:0;max-width:760px;">
+    <div class="section" style="padding-top:32px;padding-bottom:0;max-width:760px;">
       <h2 style="font-family:'Poppins',sans-serif;font-size:1.3rem;font-weight:600;margin-bottom:12px;">${heading}</h2>
       ${inner}
     </div>`;
@@ -574,74 +568,93 @@ function guideSection(heading, inner) {
 
 function renderFriscoTutoringGuide(businesses) {
   const title = "Reading & Math Tutoring in Frisco, TX — A Parent's Guide | KiddosCompass";
-  const metaDesc = "A parent's guide to choosing reading, math, and STAAR test-prep tutoring in Frisco, TX — how to compare learning centers, what to ask, costs, and the top-rated local options.";
+  const metaDesc = "How to choose reading, math or STAAR tutoring in Frisco, TX: spring 2027 test dates, what changes in 2027–28, questions to ask, and local centers compared.";
   const canonical = `${SITE_URL}/guides/frisco-tutoring`;
 
-  // Curated, data-driven list of top Frisco tutoring centers
-  const frisco = businesses
-    .filter(b => b.category === 'Tutoring & Learning Centers' &&
-      (b.city && (b.city.toLowerCase() === 'frisco' || slugify(b.city) === 'frisco')))
-    .sort((a, b) => (b.rating || 0) - (a.rating || 0));
-  const topList = frisco.slice(0, 9);
+  // Tutoring centers only: this category also holds full-day early learning schools.
+  const topList = businesses
+    .filter(b => b.category === 'Tutoring & Learning Centers' && slugify(b.city) === 'frisco')
+    .filter(b => /kumon|best brains|reading ranch|mathnasium|tutor|eye level/i.test(b.name))
+    .sort((a, b) => (b.rating || 0) - (a.rating || 0) || (b.review_count || 0) - (a.review_count || 0))
+    .slice(0, 9);
 
   const pStyle = `style="font-size:0.95rem;color:#3A3A3A;line-height:1.8;margin-bottom:14px;"`;
   const liStyle = `style="font-size:0.95rem;color:#3A3A3A;line-height:1.8;margin-bottom:8px;"`;
+  const aStyle = `style="color:#0F766E;font-weight:600;"`;
+  const link = (href, text) => `<a href="${href}" ${aStyle}${href.startsWith('http') ? ' target="_blank" rel="noopener"' : ''}>${text}</a>`;
+  const TEA_2027 = 'https://tea.texas.gov/taa-letters/school-year-2027-28-student-assessment-testing-calendar';
+  const TEA_HB8 = 'https://tea.texas.gov/taa-letters/overview-house-bill-8';
+  const TEA_DATES = 'https://tea.texas.gov/texas-schools/accountability/academic-accountability/performance-reporting/chapter-13-2027-accountability-calendar.pdf';
 
   const faqs = [
-    { q: 'How much does tutoring cost in Frisco?', a: 'Most Frisco learning centers charge roughly $40–$80 per hour for one-on-one tutoring, with small-group and membership programs often working out cheaper per session. Test-prep packages (STAAR, SAT/ACT) are usually priced as bundles. Always ask about assessment fees, registration fees, and minimum commitments.' },
-    { q: 'Reading center, math center, or general tutoring — which does my child need?', a: 'If your child struggles with one subject, a specialist (a dedicated reading or math program) usually delivers faster results. If they need broad support, homework help, or enrichment across subjects, a general learning center is more flexible. For grade-level testing, look specifically for STAAR test-prep experience.' },
-    { q: 'When should I start tutoring before STAAR testing?', a: 'Most families start STAAR prep 2–3 months before testing, but year-round reinforcement works better than cramming. If your child is already behind grade level, start as early as possible rather than waiting for test season.' },
-    { q: 'In-person or online tutoring in Frisco?', a: 'Younger children (K–5) and kids who get distracted usually do better in person. Online tutoring can be excellent for older, self-directed students and for hard-to-find specialist subjects. Several Frisco centers offer both.' }
+    { q: 'When is STAAR in spring 2027 for grades 3 to 8?', a: 'The Texas Education Agency lists these windows: reading language arts April 5–16, science and social studies April 12–23, and mathematics April 19–30, 2027. Your school chooses its own dates inside each window, so confirm them with the campus.' },
+    { q: 'Is STAAR going away?', a: 'Yes. House Bill 8 replaces STAAR with a new program, called the Student Success Tool in the law, from the 2027–28 school year. Spring 2027 is the last STAAR for grades 3 to 8.' },
+    { q: 'Should I choose a reading center, a math center or general tutoring?', a: 'If one subject is the problem, start with a program built around that subject. If your child is behind in several classes or mainly needs homework help, a general tutor is more flexible. Ask the classroom teacher first, because they can usually name the specific skill that is missing.' },
+    { q: 'Is in-person or online tutoring better?', a: 'Younger children and those who are easily distracted often do better face to face. Online sessions can suit older students who can work independently, and they remove the drive. Ask for a trial of the format you are considering before committing.' },
+    { q: 'Does Frisco ISD offer free help?', a: 'Ask your child\'s teacher or counselor before paying for outside tutoring. What is available changes by school and by year, so the campus is the best source for current options.' }
   ];
-
-  const listHtml = topList.length
-    ? `<div class="biz-grid">${topList.map(renderBizCard).join('')}</div>`
-    : '<p ' + pStyle + '>Browse our full list of Frisco tutoring centers below.</p>';
 
   const bodyContent = `
     <div class="page-header">
       <div class="page-header-inner">
         <div class="breadcrumb"><a href="/">Home</a> / <a href="/frisco">Frisco</a> / Tutoring Guide</div>
         <h1>Reading &amp; Math Tutoring in Frisco, TX: A Parent's Guide</h1>
-        <p>Updated ${GUIDE_UPDATED}</p>
+        <p>Last updated: ${GUIDE_UPDATED}</p>
       </div>
     </div>
 
-    ${guideSection('How to choose a tutoring center in Frisco', `
-      <p ${pStyle}>Frisco has one of the most competitive school environments in North Texas, and the demand for tutoring reflects it — from reading support in the early grades to math acceleration and STAAR test prep. The right choice depends on what your child actually needs, so it helps to narrow it down before you start calling around.</p>
+    ${guideSection('The short version', `
+      <p ${pStyle}>Work out which skill your child is missing before you compare centers. Ask the teacher, ask for free help at school, and only then pay for tutoring. If the goal is this spring's STAAR, the first testing window opens on April 5, 2027, so January is a sensible time to begin. If the goal is a long-term habit in reading or math, the test date matters less than finding a program your child will keep attending.</p>`)}
+
+    ${guideSection('What is changing with Texas testing', `
+      <p ${pStyle}>This is an unusual year to buy test preparation in Texas. Under House Bill 8, ${link(TEA_HB8, 'STAAR is repealed and replaced from the 2027–28 school year')}. The state confirms that ${link(TEA_2027, 'spring 2027 is the last STAAR administration for grades 3–8')}. The new program tests students in grades 3 to 8 at the beginning, middle and end of the year.</p>
+      <p ${pStyle}>The ${link(TEA_DATES, 'spring 2027 windows published by the Texas Education Agency')} are:</p>
       <ul>
-        <li ${liStyle}><strong>Reading tutoring</strong> — best for phonics, fluency, comprehension, and writing support, especially in elementary and middle school.</li>
-        <li ${liStyle}><strong>Math tutoring</strong> — for filling gaps, keeping up with advanced/pre-AP tracks, or building confidence before a tough year.</li>
-        <li ${liStyle}><strong>Test prep (STAAR, SAT/ACT)</strong> — look for centers that specifically advertise Texas STAAR experience, not just general tutoring.</li>
-        <li ${liStyle}><strong>General learning centers</strong> — flexible homework help and enrichment across subjects.</li>
+        <li ${liStyle}><strong>Reading language arts:</strong> April 5–16, 2027</li>
+        <li ${liStyle}><strong>Science and social studies:</strong> April 12–23, 2027</li>
+        <li ${liStyle}><strong>Mathematics:</strong> April 19–30, 2027</li>
+      </ul>
+      <p ${pStyle}>Schools pick their own days within each window. For parents, the practical point is to be careful with long contracts for STAAR-branded programs. Practice tied closely to the old test format will lose value after this spring, while reading comprehension, number sense and problem solving will still count under the new one. Ask any center what its program will look like from August 2027.</p>`)}
+
+    ${guideSection('Which kind of tutoring fits your child', `
+      <ul>
+        <li ${liStyle}><strong>Daily-practice programs.</strong> Kumon and similar centers use short worksheets and steady repetition, with work to do at home. They suit children who need fluency and can work alone for a while. They are a poor match if homework already ends in tears, or if you need help with this week's assignment.</li>
+        <li ${liStyle}><strong>Reading specialists.</strong> Reading Ranch Frisco focuses on reading. A specialist is the better choice for a child who guesses at words, avoids books or reads well aloud but cannot explain the story. If you suspect dyslexia, ask the school in writing for an evaluation as well. Tutoring does not replace one.</li>
+        <li ${liStyle}><strong>Multi-subject enrichment.</strong> Best Brains and A Grade Ahead cover more than one subject and can work well for children who are on track and want more challenge. They are less suited to closing one specific gap.</li>
+        <li ${liStyle}><strong>One-to-one tutors.</strong> A private tutor can follow the school curriculum and change direction each week. This is usually the most flexible option for high school courses, where the tutor's knowledge of the subject matters most.</li>
       </ul>`)}
 
-    ${guideSection('What to look for by grade level', `
-      <p ${pStyle}><strong>Elementary (K–5):</strong> Prioritize reading foundations and a warm, patient environment. Small groups or one-on-one matter most here — a distracted 7-year-old learns little in a large room.</p>
-      <p ${pStyle}><strong>Middle school (6–8):</strong> This is where math gaps start to compound and STAAR pressure builds. Look for centers that diagnose specific gaps rather than re-teaching everything.</p>
-      <p ${pStyle}><strong>High school (9–12):</strong> Subject-specialist tutors and SAT/ACT prep become the priority. Ask about the tutor's own background in the subject.</p>`)}
+    ${guideSection('What to look for by grade', `
+      <p ${pStyle}><strong>Kindergarten to grade 2:</strong> Look for patient teaching, short sessions and phonics. Children this age rarely need test preparation. If a center places them in a room with much older students, ask how the time is divided.</p>
+      <p ${pStyle}><strong>Grades 3 to 5:</strong> This is when state testing begins and when children move from learning to read to reading to learn. Fractions and multi-step word problems are common sticking points in math. Ask for an assessment that names the exact skill your child is missing, not just a grade level.</p>
+      <p ${pStyle}><strong>Grades 6 to 8:</strong> Math gaps grow quickly here because each topic depends on the last. If your child is on an accelerated track, find out whether the tutor has taught pre-algebra and Algebra I. Missed assignments can look like a math problem, so check the grade portal before signing up.</p>
+      <p ${pStyle}><strong>High school:</strong> Choose by subject knowledge. For Algebra I, English or Biology, ask about experience with Texas end-of-course exams. For the SAT or ACT, ask how many full-length practice tests are included and who reviews the mistakes with the student.</p>`)}
 
     ${guideSection('Questions to ask before you enroll', `
       <ul>
-        <li ${liStyle}>Do you assess my child first, and is there a fee for it?</li>
-        <li ${liStyle}>Will my child have the same tutor each session?</li>
-        <li ${liStyle}>What are your tutors' qualifications, and do they have STAAR experience?</li>
-        <li ${liStyle}>How do you measure and report progress?</li>
-        <li ${liStyle}>What's the group size, and what's the total monthly cost including any fees?</li>
-        <li ${liStyle}>Is there a minimum contract or can I go month to month?</li>
-      </ul>`)}
+        <li ${liStyle}>Is there a placement test, what does it cost, and can I keep the results?</li>
+        <li ${liStyle}>Will my child work with the same person every time?</li>
+        <li ${liStyle}>How many students share one instructor at the hour we would attend?</li>
+        <li ${liStyle}>How much homework should we expect, and what happens if it is not done?</li>
+        <li ${liStyle}>What is the full monthly cost, including registration and materials?</li>
+        <li ${liStyle}>Can we pause in summer or cancel with a month's notice?</li>
+        <li ${liStyle}>How and when will you tell me whether it is working?</li>
+      </ul>
+      <p ${pStyle}>Prices differ a lot by format, so ask for the full cost in writing from at least two places. Compare the cost per hour of teaching, not the monthly fee: a program with two half-hour visits a week gives you about four hours a month.</p>`)}
 
-    ${guideSection('Top-rated tutoring centers in Frisco', `
-      <p ${pStyle}>Here are some of the highest-rated tutoring and learning centers in Frisco, based on parent ratings. Tap any listing for hours, reviews, and what to expect.</p>
-      ${listHtml}
-      <p ${pStyle} style="margin-top:16px;font-size:0.95rem;"><a href="/frisco/tutoring-learning-centers" style="color:#0F766E;font-weight:600;">See the full list of Frisco tutoring centers &rarr;</a></p>`)}
+    ${guideSection('How to tell if it is working', `
+      <p ${pStyle}>Agree on one clear target at the start, such as reading a grade-level page without stopping or reaching a certain mark on the next unit test. Check it after six to eight weeks. Useful signs are fewer arguments over homework, a child who can explain how they got an answer, and a teacher who has noticed a change without being prompted. If none of that has happened, ask the center what it will do differently. If the answer is simply more of the same, try another format.</p>`)}
 
-    ${guideSection('Frequently asked questions', `
-      ${faqs.map(f => `
+    ${topList.length ? guideSection('Tutoring centers in and around Frisco', `
+      <p ${pStyle}>These are the dedicated tutoring centers in our Frisco directory, ordered by Google rating and then by number of reviews. We have not visited them, and full-day early learning schools are left out.</p>
+      <div class="biz-grid">${topList.map(renderBizCard).join('')}</div>
+      <p ${pStyle.replace('style="', 'style="margin-top:16px;')}>${link('/frisco/tutoring-learning-centers', 'See every Frisco tutoring and learning center')}, or compare ${link('/plano/tutoring-learning-centers', 'tutoring centers in Plano')}, which has more choice for SAT and ACT preparation. Families planning ahead can also look at ${link('/frisco/summer-camps-after-school', 'Frisco camps and after-school programs')}.</p>`) : ''}
+
+    ${guideSection('Frequently asked questions', faqs.map(f => `
       <details style="margin-bottom:12px;padding:12px 16px;background:#fff;border:1px solid #E4E4E7;border-radius:8px;">
         <summary style="font-weight:500;font-size:0.95rem;cursor:pointer;color:#2E2E2E;">${escHtml(f.q)}</summary>
         <p style="margin-top:8px;font-size:0.9rem;color:#5A5A5A;line-height:1.75;">${escHtml(f.a)}</p>
-      </details>`).join('')}`)}`;
+      </details>`).join(''))}`;
 
   const jsonLdScripts = [
     {
@@ -649,7 +662,7 @@ function renderFriscoTutoringGuide(businesses) {
       "@type": "Article",
       "headline": "Reading & Math Tutoring in Frisco, TX: A Parent's Guide",
       "description": metaDesc,
-      "datePublished": GUIDE_UPDATED_ISO,
+      "datePublished": GUIDE_PUBLISHED_ISO,
       "dateModified": GUIDE_UPDATED_ISO,
       "author": { "@type": "Organization", "name": "KiddosCompass" },
       "publisher": { "@type": "Organization", "name": "KiddosCompass" },
@@ -663,7 +676,8 @@ function renderFriscoTutoringGuide(businesses) {
         "name": f.q,
         "acceptedAnswer": { "@type": "Answer", "text": f.a }
       }))
-    }
+    },
+    breadcrumbLd([['Home', '/'], ['Frisco', '/frisco'], ['Tutoring Guide', '/guides/frisco-tutoring']])
   ];
 
   return htmlShell({ title, metaDesc, canonical, bodyContent, jsonLdScripts });
@@ -696,7 +710,7 @@ exports.handler = async (event) => {
   const match = path.match(new RegExp(`^\\/(${validCities}|all)(?:\\/([a-z0-9-]+))?$`));
 
   if (!match) {
-    return { statusCode: 404, body: 'Not found' };
+    return notFound();
   }
 
   const citySlug = match[1];
@@ -710,13 +724,13 @@ exports.handler = async (event) => {
       html = renderCategoryPageHTML(businesses, citySlug, catSlug);
     } else {
       if (citySlug === 'all') {
-        return { statusCode: 302, headers: { Location: '/' } };
+        return redirect('/');
       }
       html = renderCityPageHTML(businesses, citySlug);
     }
 
     if (!html) {
-      return { statusCode: 404, body: 'Page not found' };
+      return notFound();
     }
 
     return {
@@ -732,3 +746,6 @@ exports.handler = async (event) => {
     return { statusCode: 500, body: 'Internal server error' };
   }
 };
+
+// Used by scripts/build-pages.js
+Object.assign(exports, { htmlShell, escHtml, CATEGORIES, CITIES, CAT_COLORS, CAT_SVGS, GUIDES, SITE_URL });

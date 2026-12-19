@@ -21,7 +21,8 @@
     "apply:brands": "node scripts/apply-brand-templates.js",
     "scrape:news": "node scrapers/news-scraper.js",
     "export:news": "node scripts/export-news.js",
-    "download:images": "node scripts/download-images.js"
+    "download:images": "node scripts/download-images.js",
+    "build:pages": "node scripts/build-pages.js"
   },
   "dependencies": {
     "@sparticuz/chromium": "^131.0.0",

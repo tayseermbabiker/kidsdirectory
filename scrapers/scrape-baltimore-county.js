@@ -74,7 +74,7 @@ async function scrapeGoogleMaps(context, query, category) {
           const ratingLabel = ratingEl ? ratingEl.getAttribute('aria-label') || '' : '';
           const ratingMatch = ratingLabel.match(/([\d.]+)/);
           const rating = ratingMatch ? parseFloat(ratingMatch[1]) : null;
-          const nums = ratingLabel.match(/[\d,]+/g);
+          const nums = ratingLabel.match(/\d+(?:[.,]\d+)*/g);
           let reviewCount = null;
           if (nums && nums.length >= 2) reviewCount = parseInt(nums[1].replace(/,/g, ''));
           const textEls = parent.querySelectorAll('div[class] > div > div');
