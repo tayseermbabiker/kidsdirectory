@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-PNP99V5QVF"></script>
   <script>
+    // Open any page with ?notrack=1 once per device to keep your own visits out of Analytics (?notrack=0 undoes it).
+    try {
+      var nt = /[?&]notrack=([01])/.exec(location.search);
+      if (nt) localStorage.setItem('kc_notrack', nt[1]);
+      if (localStorage.getItem('kc_notrack') === '1') window['ga-disable-G-PNP99V5QVF'] = true;
+    } catch (e) {}
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
@@ -22,7 +28,9 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="KiddosCompass">
   
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="icon" href="/images/ui/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
   
 </head>
@@ -30,7 +38,7 @@
   <nav class="nav">
     <div class="nav-inner">
       <a href="/" class="logo">
-        <span class="logo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polygon points="12,2 14.5,9 12,7 9.5,9"/><line x1="12" y1="2" x2="12" y2="7"/></svg></span>
+        <img src="/images/ui/logo.svg" alt="" width="42" height="42">
         KiddosCompass
       </a>
       <button class="nav-hamburger" id="nav-hamburger" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
@@ -41,7 +49,7 @@
         <a href="/faq">FAQ</a>
         <a href="/guides/frisco-tutoring">Guides</a>
         <button class="nav-search-btn" id="nav-search-btn" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
-        <a href="/saved" class="nav-saved"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>Saved</a>
+        <a href="/saved">Saved</a>
         <a href="/#subscribe" class="nav-signup">Sign Up</a>
       </div>
     </div>
@@ -62,40 +70,46 @@
     
     <div class="page-header">
       <div class="page-header-inner">
-        <div class="breadcrumb"><a href="/">Home</a> / Privacy Policy</div>
+        <div class="breadcrumb"><a href="/">Home</a><span>/</span>Privacy Policy</div>
         <h1>Privacy Policy</h1>
         
       </div>
     </div>
     <div class="section" style="max-width:760px;margin:0 auto;padding:32px 24px;"><div class="legal-content">
-    <p><strong>Last updated:</strong> March 2026</p>
-    <p>KiddosCompass operates kiddoscompass.com. This page explains how we collect, use, and protect your information.</p>
+    <p><strong>Last updated:</strong> December 2026</p>
+    <p>KiddosCompass operates kiddoscompass.com. This page explains what information we collect, why, and the choices you have.</p>
 
     <h2>Information We Collect</h2>
-    <p><strong>Email address</strong> — only if you subscribe to our newsletter. We do not collect names, payment info, or any data from children.</p>
-    <p><strong>Usage data</strong> — we track which business pages are viewed (click counts) to improve our listings. No personal information is tied to these counts.</p>
+    <p><strong>Newsletter sign-up</strong>: your email address, the cities you choose and, if you give it, your first name. We only collect this when you subscribe.</p>
+    <p><strong>Usage data</strong>: we use Google Analytics to see which pages are visited, roughly where visitors are, what device they use and how they found us. Google Analytics sets cookies in your browser to do this.</p>
+    <p><strong>Recommendations</strong>: if you press "I Recommend This Place", we add one to that listing's total. We do not store who pressed it.</p>
+    <p><strong>Saved places</strong>: the places you save are stored in your own browser. They are not sent to us.</p>
 
-    <h2>How We Use Your Information</h2>
+    <h2>How We Use It</h2>
     <ul>
-      <li>We send a weekly newsletter with curated local news and recommendations (if you subscribe)</li>
-      <li>We improve our directory listings based on aggregate usage</li>
+      <li>To send the weekly newsletter you signed up for</li>
+      <li>To understand which pages are useful and improve the directory</li>
     </ul>
 
     <h2>What We Don't Do</h2>
     <ul>
-      <li>We do not sell or share your email with third parties</li>
-      <li>We do not use advertising trackers or cookies</li>
-      <li>We do not collect data from children under 13</li>
+      <li>We do not sell your personal information</li>
+      <li>We do not show ads or use advertising cookies</li>
+      <li>This site is for parents. We do not knowingly collect information from children under 13</li>
     </ul>
 
-    <h2>Third-Party Services</h2>
-    <p>We use <strong>Airtable</strong> to store subscriber emails, <strong>Netlify</strong> for hosting, and <strong>Google Maps</strong> for embedded maps on business pages. Each has their own privacy policy.</p>
+    <h2>Services We Use</h2>
+    <p>These companies process data for us or load content on our pages, each under its own privacy policy: <strong>Airtable</strong> (stores newsletter subscribers), <strong>Resend</strong> (sends our emails), <strong>Netlify</strong> (hosts the site), <strong>Google Analytics</strong> (usage data), <strong>Google Maps</strong> (maps on listing pages) and <strong>Google Fonts</strong> (lettering).</p>
 
-    <h2>Unsubscribe</h2>
-    <p>Every email includes an unsubscribe link. You can also email us to request removal of your data.</p>
+    <h2>Your Choices</h2>
+    <ul>
+      <li>Unsubscribe using the link in any newsletter</li>
+      <li>Email us to ask for a copy of your data or to have it deleted</li>
+      <li>Block or delete cookies in your browser settings, or use <a href="https://tools.google.com/dlpage/gaoptout" target="_blank" rel="noopener">Google's Analytics opt-out add-on</a></li>
+    </ul>
 
     <h2>Contact</h2>
-    <p>Questions? Email us at <a href="mailto:hello@kiddoscompass.com">hello@kiddoscompass.com</a></p>
+    <p>Questions or requests: <a href="mailto:hello@kiddoscompass.com">hello@kiddoscompass.com</a></p>
   </div></div>
   </div>
 
@@ -119,6 +133,7 @@
     </div>
   </footer>
 
+  <script src="/js/card.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/app.js"></script>
 </body>

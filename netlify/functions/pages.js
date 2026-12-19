@@ -1,5 +1,6 @@
 const fetch = require('node-fetch');
-const { cleanBusiness, bizPath } = require('../../lib/shared');
+const { cleanBusiness } = require('../../lib/shared');
+const { bizPath, renderBizCard, catIcon, CATS } = require('../../public/js/card');
 const { notFound, redirect } = require('../../lib/responses');
 const INTROS = require('../../lib/intros');
 const FAQ_DATA = require('../../lib/faq');
@@ -43,17 +44,7 @@ const CITIES = [
   { name: 'Baltimore', slug: 'baltimore', state: 'MD', neighborhoods: ['Howard County', 'Baltimore County', 'Anne Arundel County', 'Harford County'] }
 ];
 
-const CAT_FALLBACK_IMGS = {
-  'Tutoring & Learning Centers':  'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600&q=75&auto=format&fit=crop',
-  'Kids Activities & Classes':    'https://images.unsplash.com/photo-1549057736-889b732754a2?w=600&q=75&auto=format&fit=crop',
-  'Birthday Party Venues':        'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=600&q=75&auto=format&fit=crop',
-  'Summer Camps & After School':  'https://images.unsplash.com/photo-1526976668912-1a811878dd37?w=600&q=75&auto=format&fit=crop',
-  'Pediatric Dentists & Doctors': 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600&q=75&auto=format&fit=crop',
-  'Daycares & Preschools':        'https://images.unsplash.com/photo-1539795845756-4fadad2905ec?w=600&q=75&auto=format&fit=crop',
-  'Family-Friendly Restaurants':  'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=600&q=75&auto=format&fit=crop',
-  'Kids Haircuts & Clothing':     'https://images.unsplash.com/photo-1761931403759-c18a3647e82e?w=600&q=75&auto=format&fit=crop',
-};
-
+// Only used as the social share image.
 const CAT_HERO_IMGS = {
   'Tutoring & Learning Centers':  'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=1400&q=70&auto=format&fit=crop',
   'Kids Activities & Classes':    'https://images.unsplash.com/photo-1549057736-889b732754a2?w=1400&q=70&auto=format&fit=crop',
@@ -114,18 +105,15 @@ const GUIDES = [
   { path: '/guides/frisco-tutoring', title: "Reading & Math Tutoring in Frisco: A Parent's Guide", city: 'frisco', category: 'Tutoring & Learning Centers' }
 ];
 
-const CAT_COLORS = ['teal', 'coral', 'golden', 'purple', 'sky', 'teal', 'coral', 'golden'];
-
-const CAT_SVGS = {
-  'Tutoring & Learning Centers': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>',
-  'Kids Activities & Classes': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="2"/><path d="M12 7v7"/><path d="m8.5 16 3.5-2 3.5 2"/><path d="M5 20h14"/><path d="m7 9 5 3 5-3"/></svg>',
-  'Birthday Party Venues': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c0 2-2 4-2 4h4s-2-2-2-4z"/><path d="M6 8h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V10a2 2 0 0 1 2-2z"/><line x1="12" y1="8" x2="12" y2="22"/><line x1="4" y1="15" x2="20" y2="15"/></svg>',
-  'Summer Camps & After School': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
-  'Pediatric Dentists & Doctors': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>',
-  'Daycares & Preschools': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',
-  'Family-Friendly Restaurants': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>',
-  'Kids Haircuts & Clothing': '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>'
-};
+// Category tiles used on the homepage and city pages.
+function renderCatCard(cat, href, label) {
+  return `
+        <a href="${href}" class="cat-card tint-${CATS[cat.name].tint}">
+          <img src="${catIcon(cat.slug)}" alt="" loading="lazy">
+          <h3>${escHtml(cat.name)}</h3>
+          <p>${escHtml(label)}</p>
+        </a>`;
+}
 
 function slugify(text) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -137,21 +125,6 @@ function categoryFromSlug(slug) {
 
 function cityFromSlug(slug) {
   return CITIES.find(c => c.slug === slug);
-}
-
-function getState(city) {
-  const c = CITIES.find(ct => ct.name.toLowerCase() === (city || '').toLowerCase() || ct.slug === (city || '').toLowerCase());
-  return c ? c.state : 'TX';
-}
-
-function renderStars(rating) {
-  if (!rating) return '';
-  const full = Math.floor(rating);
-  const half = rating % 1 >= 0.3 ? 1 : 0;
-  return '<span class="stars">' +
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="#E8B872"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>'.repeat(full) +
-    (half ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="#E8B872" opacity="0.5"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>' : '') +
-    '</span>';
 }
 
 function getSeoTitle(catName, cityName, city) {
@@ -170,41 +143,6 @@ function getSeoTitle(catName, cityName, city) {
   return map[catName] || `${catName} in ${loc}`;
 }
 
-// --- Render a single business card HTML ---
-function renderBizCard(biz) {
-  const isMapImg = biz.image_url && biz.image_url.includes('maps.google.com');
-  const imgSrc = (!biz.image_url || isMapImg) ? (CAT_FALLBACK_IMGS[biz.category] || '') : biz.image_url;
-  let desc = '';
-  if (biz.description && biz.description.length > 25) {
-    const d = biz.description.trim();
-    if (!/\d{3,}/.test(d) && d.toLowerCase() !== biz.name.toLowerCase() && d.split(' ').length >= 4) {
-      desc = d.substring(0, 90) + (d.length > 90 ? '...' : '');
-    }
-  }
-  const ratingBadge = biz.rating >= 4.8 ? '<span class="biz-badge biz-badge--top">Top Rated</span>' : '';
-  const favBadge = biz.vote_count >= 3 ? '<span class="biz-badge biz-badge--fav">Parent Favorite</span>' : '';
-  const cityObj = CITIES.find(c => c.slug === slugify(biz.city));
-  const stateAbbr = cityObj ? cityObj.state : getState(biz.city);
-
-  return `
-    <a href="${bizPath(biz)}" class="biz-card">
-      <div class="biz-card-img-wrap">
-        <img class="biz-card-img" src="${escHtml(imgSrc)}" alt="${escHtml(biz.name)}" loading="lazy" onerror="this.onerror=null;this.src='${escHtml(CAT_FALLBACK_IMGS[biz.category] || '')}'">
-        ${favBadge || ratingBadge}
-        <div class="biz-card-cat-pill">${escHtml(biz.category)}</div>
-      </div>
-      <div class="biz-card-body">
-        <div class="biz-card-name">${escHtml(biz.name)}</div>
-        ${desc ? `<p class="biz-card-desc">${escHtml(desc)}</p>` : ''}
-        <div class="biz-card-meta">
-          ${biz.rating ? `<div class="biz-card-rating">${renderStars(biz.rating)}<span class="biz-rating-num">${biz.rating}</span>${biz.review_count ? `<span class="biz-review-ct">(${biz.review_count.toLocaleString()})</span>` : ''}</div>` : ''}
-          <span class="biz-card-city">${escHtml(biz.city)}, ${stateAbbr}</span>
-          ${biz.vote_count ? `<span class="biz-card-votes">${biz.vote_count} rec.</span>` : ''}
-        </div>
-      </div>
-    </a>`;
-}
-
 // --- Shared HTML shell ---
 function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScripts, noindex }) {
   return `<!DOCTYPE html>
@@ -214,6 +152,12 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-PNP99V5QVF"></script>
   <script>
+    // Open any page with ?notrack=1 once per device to keep your own visits out of Analytics (?notrack=0 undoes it).
+    try {
+      var nt = /[?&]notrack=([01])/.exec(location.search);
+      if (nt) localStorage.setItem('kc_notrack', nt[1]);
+      if (localStorage.getItem('kc_notrack') === '1') window['ga-disable-G-PNP99V5QVF'] = true;
+    } catch (e) {}
     window.dataLayer = window.dataLayer || [];
     function gtag(){dataLayer.push(arguments);}
     gtag('js', new Date());
@@ -231,7 +175,9 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="KiddosCompass">
   ${ogImage ? `<meta property="og:image" content="${escHtml(ogImage)}">` : ''}
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+  <link rel="icon" href="/images/ui/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/styles.css">
   ${(jsonLdScripts || []).map(s => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n  ')}
 </head>
@@ -239,7 +185,7 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
   <nav class="nav">
     <div class="nav-inner">
       <a href="/" class="logo">
-        <span class="logo-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><polygon points="12,2 14.5,9 12,7 9.5,9"/><line x1="12" y1="2" x2="12" y2="7"/></svg></span>
+        <img src="/images/ui/logo.svg" alt="" width="42" height="42">
         KiddosCompass
       </a>
       <button class="nav-hamburger" id="nav-hamburger" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
@@ -250,7 +196,7 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
         <a href="/faq">FAQ</a>
         <a href="/guides/frisco-tutoring">Guides</a>
         <button class="nav-search-btn" id="nav-search-btn" aria-label="Search"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></button>
-        <a href="/saved" class="nav-saved"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="0"><path d="M19 21l-7-5-7 5V5a2 2 0 012-2h10a2 2 0 012 2z"/></svg>Saved</a>
+        <a href="/saved">Saved</a>
         <a href="/#subscribe" class="nav-signup">Sign Up</a>
       </div>
     </div>
@@ -291,6 +237,7 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
     </div>
   </footer>
 
+  <script src="/js/card.js"></script>
   <script src="/js/utils.js"></script>
   <script src="/js/app.js"></script>
 </body>
@@ -375,7 +322,7 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
   // FAQ section HTML
   const faqHtml = faqs && faqs.length ? `
     <div class="section" style="padding-top:0;">
-      <h2 style="font-family:'Poppins',sans-serif;font-size:1.15rem;font-weight:600;margin-bottom:14px;padding-bottom:6px;border-bottom:1px solid #E4E4E7;">Frequently Asked Questions</h2>
+      <h2 style="font-size:1.15rem;font-weight:600;margin-bottom:14px;padding-bottom:6px;border-bottom:1px solid #E4E4E7;">Frequently Asked Questions</h2>
       ${faqs.map(f => `
       <details style="margin-bottom:12px;padding:12px 16px;background:#fff;border:1px solid #E4E4E7;border-radius:8px;">
         <summary style="font-weight:500;font-size:0.9rem;cursor:pointer;color:#2E2E2E;">${escHtml(f.q)}</summary>
@@ -397,7 +344,7 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
   const linkStyle = 'style="display:inline-block;margin:0 14px 8px 0;color:#0F766E;font-size:0.88rem;"';
   const relatedLinks = `
     <div class="section" style="padding-top:0;">
-      <h2 style="font-family:'Poppins',sans-serif;font-size:1.15rem;font-weight:600;margin-bottom:12px;">Keep browsing</h2>
+      <h2 style="font-size:1.15rem;font-weight:600;margin-bottom:12px;">Keep browsing</h2>
       <p>${CITIES.filter(c => c.slug !== citySlug).map(c => `<a ${linkStyle} href="/${c.slug}/${catSlug}">${escHtml(catName)} in ${c.name}</a>`).join('')}${
         isAllCities ? '' : CATEGORIES.filter(c => c.slug !== catSlug).map(c => `<a ${linkStyle} href="/${citySlug}/${c.slug}">${escHtml(c.name)} in ${escHtml(cityName)}</a>`).join('')}</p>
     </div>`;
@@ -415,22 +362,16 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
       </div>`;
 
   const bodyContent = `
-    ${heroImg ? `
-    <div class="cat-hero">
-      <div class="cat-hero-bg" style="background-image:url('${heroImg}')"></div>
-      <div class="cat-hero-content">
-        <div class="breadcrumb breadcrumb--light"><a href="/">Home</a><span>/</span>${isAllCities ? breadcrumbCity : `<a href="/${citySlug}">${breadcrumbCity}</a>`}<span>/</span>${escHtml(catName)}</div>
-        <h1>${escHtml(seoTitle)}</h1>
-        <p id="results-count">${filtered.length} listings in ${escHtml(isAllCities ? loc : cityName)}</p>
-      </div>
-    </div>` : `
     <div class="page-header">
-      <div class="page-header-inner">
-        <div class="breadcrumb"><a href="/">Home</a> / ${isAllCities ? breadcrumbCity : `<a href="/${citySlug}">${breadcrumbCity}</a>`} / ${escHtml(catName)}</div>
-        <h1>${escHtml(seoTitle)}</h1>
-        <p id="results-count">${filtered.length} listings in ${escHtml(isAllCities ? loc : cityName)}</p>
+      <div class="page-header-inner with-icon">
+        <div>
+          <div class="breadcrumb"><a href="/">Home</a><span>/</span>${isAllCities ? breadcrumbCity : `<a href="/${citySlug}">${breadcrumbCity}</a>`}<span>/</span>${escHtml(catName)}</div>
+          <h1>${escHtml(seoTitle)}</h1>
+          <p id="results-count">${filtered.length} listings in ${escHtml(isAllCities ? loc : cityName)}</p>
+        </div>
+        <img src="${catIcon(catSlug)}" alt="">
       </div>
-    </div>`}
+    </div>
     ${localIntro}
     ${guideCallout}
     <div class="section">
@@ -451,7 +392,6 @@ function renderCityPageHTML(businesses, citySlug) {
   if (!city) return null;
   const cityName = city.name;
   const stateAbbr = city.state;
-  const neighborhoods = city.neighborhoods || null;
 
   const cityBiz = businesses.filter(b =>
     b.city.toLowerCase() === citySlug || slugify(b.city) === citySlug
@@ -477,75 +417,25 @@ function renderCityPageHTML(businesses, citySlug) {
   const cityIntro = introHtml(INTROS[citySlug]._city, cityBiz.length);
   const cityGuides = GUIDES.filter(g => g.city === citySlug).map(g => `
       <div class="section" style="padding-top:0;">
-        <h2 style="font-family:'Poppins',sans-serif;font-size:1.15rem;font-weight:600;margin-bottom:10px;">Guides</h2>
+        <h2 style="font-size:1.15rem;font-weight:600;margin-bottom:10px;">Guides</h2>
         <p><a href="${g.path}" style="color:#0F766E;font-weight:600;">${escHtml(g.title)}</a></p>
       </div>`).join('');
 
-  let sectionsHtml;
-  if (neighborhoods) {
-    const areaCount = neighborhoods.filter(n => cityBiz.some(b => b.neighborhood === n)).length || neighborhoods.length;
-    sectionsHtml = `
+  const areas = (city.neighborhoods || [])
+    .map(n => [n, cityBiz.filter(b => b.neighborhood === n).length]).filter(([, n]) => n);
+  const sectionsHtml = `
       <div class="page-header">
         <div class="page-header-inner">
-          <div class="breadcrumb"><a href="/">Home</a> / ${escHtml(cityName)}</div>
+          <div class="breadcrumb"><a href="/">Home</a><span>/</span>${escHtml(cityName)}</div>
           <h1>Kids Services in ${escHtml(cityName)}, ${stateAbbr}</h1>
-          <p>${cityBiz.length} listings across ${areaCount} areas</p>
-        </div>
-      </div>
-      ${cityIntro}
-      ${neighborhoods.map(hood => {
-        const hoodBiz = cityBiz.filter(b => b.neighborhood === hood);
-        return `
-      <div class="section">
-        <div class="section-header">
-          <h2>${escHtml(hood)}</h2>
-          <span class="section-count">${hoodBiz.length} listings</span>
-        </div>
-        <div class="cat-grid">
-          ${CATEGORIES.map((c, i) => {
-            const count = hoodBiz.filter(b => b.category === c.name).length;
-            const color = CAT_COLORS[i % CAT_COLORS.length];
-            const icon = CAT_SVGS[c.name] || '';
-            return `
-          <a href="/${citySlug}/${c.slug}" class="cat-card" data-color="${color}">
-            <div class="cat-card-icon">${icon}</div>
-            <div class="cat-card-text">
-              <h3>${escHtml(c.name)}</h3>
-              <p>${count} listings</p>
-            </div>
-          </a>`;
-          }).join('')}
-        </div>
-      </div>`;
-      }).join('')}`;
-  } else {
-    sectionsHtml = `
-      <div class="page-header">
-        <div class="page-header-inner">
-          <div class="breadcrumb"><a href="/">Home</a> / ${escHtml(cityName)}</div>
-          <h1>Kids Services in ${escHtml(cityName)}, ${stateAbbr}</h1>
-          <p>${cityBiz.length} listings across all categories</p>
+          <p>${cityBiz.length} listings${areas.length ? `: ${areas.map(([n, count]) => `${n} ${count}`).join(', ')}` : ''}</p>
         </div>
       </div>
       ${cityIntro}
       <div class="section">
-        <div class="cat-grid">
-          ${CATEGORIES.map((c, i) => {
-            const count = cityBiz.filter(b => b.category === c.name).length;
-            const color = CAT_COLORS[i % CAT_COLORS.length];
-            const icon = CAT_SVGS[c.name] || '';
-            return `
-          <a href="/${citySlug}/${c.slug}" class="cat-card" data-color="${color}">
-            <div class="cat-card-icon">${icon}</div>
-            <div class="cat-card-text">
-              <h3>${escHtml(c.name)}</h3>
-              <p>${count} listings</p>
-            </div>
-          </a>`;
-          }).join('')}
+        <div class="cat-grid">${CATEGORIES.map(c => renderCatCard(c, `/${citySlug}/${c.slug}`, `${cityBiz.filter(b => b.category === c.name).length} listings`)).join('')}
         </div>
       </div>`;
-  }
 
   return htmlShell({ title, metaDesc, canonical, bodyContent: sectionsHtml + cityGuides, jsonLdScripts });
 }
@@ -561,7 +451,7 @@ const GUIDE_PUBLISHED_ISO = '2026-06-22';
 function guideSection(heading, inner) {
   return `
     <div class="section" style="padding-top:32px;padding-bottom:0;max-width:760px;">
-      <h2 style="font-family:'Poppins',sans-serif;font-size:1.3rem;font-weight:600;margin-bottom:12px;">${heading}</h2>
+      <h2 style="font-size:1.3rem;font-weight:600;margin-bottom:12px;">${heading}</h2>
       ${inner}
     </div>`;
 }
@@ -597,7 +487,7 @@ function renderFriscoTutoringGuide(businesses) {
   const bodyContent = `
     <div class="page-header">
       <div class="page-header-inner">
-        <div class="breadcrumb"><a href="/">Home</a> / <a href="/frisco">Frisco</a> / Tutoring Guide</div>
+        <div class="breadcrumb"><a href="/">Home</a><span>/</span><a href="/frisco">Frisco</a><span>/</span>Tutoring Guide</div>
         <h1>Reading &amp; Math Tutoring in Frisco, TX: A Parent's Guide</h1>
         <p>Last updated: ${GUIDE_UPDATED}</p>
       </div>
@@ -747,5 +637,5 @@ exports.handler = async (event) => {
   }
 };
 
-// Used by scripts/build-pages.js
-Object.assign(exports, { htmlShell, escHtml, CATEGORIES, CITIES, CAT_COLORS, CAT_SVGS, GUIDES, SITE_URL });
+// Used by go.js and scripts/build-pages.js
+Object.assign(exports, { htmlShell, breadcrumbLd, renderCatCard, escHtml, CATEGORIES, CITIES, GUIDES, SITE_URL });

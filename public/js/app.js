@@ -36,48 +36,7 @@ const ZIP_MAP = {
   '21160': 'Harford County',
 };
 
-const CAT_FALLBACK_IMGS = {
-  'Tutoring & Learning Centers':  'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?w=600&q=75&auto=format&fit=crop',
-  'Kids Activities & Classes':    'https://images.unsplash.com/photo-1549057736-889b732754a2?w=600&q=75&auto=format&fit=crop',
-  'Birthday Party Venues':        'https://images.unsplash.com/photo-1530103862676-de8c9debad1d?w=600&q=75&auto=format&fit=crop',
-  'Summer Camps & After School':  'https://images.unsplash.com/photo-1526976668912-1a811878dd37?w=600&q=75&auto=format&fit=crop',
-  'Pediatric Dentists & Doctors': 'https://images.unsplash.com/photo-1629909613654-28e377c37b09?w=600&q=75&auto=format&fit=crop',
-  'Daycares & Preschools':        'https://images.unsplash.com/photo-1539795845756-4fadad2905ec?w=600&q=75&auto=format&fit=crop',
-  'Family-Friendly Restaurants':  'https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=600&q=75&auto=format&fit=crop',
-  'Kids Haircuts & Clothing':     'https://images.unsplash.com/photo-1761931403759-c18a3647e82e?w=600&q=75&auto=format&fit=crop',
-};
-
-function renderBizCard(biz) {
-  const isMapImg = biz.image_url && biz.image_url.includes('maps.google.com');
-  const imgSrc = (!biz.image_url || isMapImg) ? (CAT_FALLBACK_IMGS[biz.category] || '') : biz.image_url;
-  let desc = '';
-  if (biz.description && biz.description.length > 25) {
-    const d = biz.description.trim();
-    if (!/\d{3,}/.test(d) && d.toLowerCase() !== biz.name.toLowerCase() && d.split(' ').length >= 4) {
-      desc = d.substring(0, 90) + (d.length > 90 ? '...' : '');
-    }
-  }
-  const ratingBadge = biz.rating >= 4.8 ? '<span class="biz-badge biz-badge--top">Top Rated</span>' : '';
-  const favBadge = biz.vote_count >= 3 ? '<span class="biz-badge biz-badge--fav">Parent Favorite</span>' : '';
-  return `
-    <a href="${bizPath(biz)}" class="biz-card">
-      <div class="biz-card-img-wrap">
-        <img class="biz-card-img" src="${escHtml(imgSrc)}" alt="${escHtml(biz.name)}" loading="lazy" onerror="this.onerror=null;this.src='${escHtml(CAT_FALLBACK_IMGS[biz.category] || '')}'">
-        ${favBadge || ratingBadge}
-        <div class="biz-card-cat-pill">${escHtml(biz.category)}</div>
-      </div>
-      <div class="biz-card-body">
-        <div class="biz-card-name">${escHtml(biz.name)}</div>
-        ${desc ? `<p class="biz-card-desc">${escHtml(desc)}</p>` : ''}
-        <div class="biz-card-meta">
-          ${biz.rating ? `<div class="biz-card-rating">${renderStars(biz.rating)}<span class="biz-rating-num">${biz.rating}</span>${biz.review_count ? `<span class="biz-review-ct">(${biz.review_count.toLocaleString()})</span>` : ''}</div>` : ''}
-          <span class="biz-card-city">${escHtml(biz.city)}, ${(cityFromSlug(slugify(biz.city)) || {}).state || 'TX'}</span>
-          ${biz.vote_count ? `<span class="biz-card-votes">${biz.vote_count} rec.</span>` : ''}
-        </div>
-      </div>
-    </a>
-  `;
-}
+const { renderBizCard, bizPath } = KC; // from card.js
 
 function getCategoryEmoji(category) {
   const map = {
@@ -105,7 +64,7 @@ async function handleSubscribe(e) {
 
   if (cities.length === 0) {
     msg.style.display = 'block';
-    msg.style.color = '#F47C6A';
+    msg.style.color = '#B83A08';
     msg.textContent = 'Please select at least one city.';
     return;
   }
@@ -118,12 +77,12 @@ async function handleSubscribe(e) {
     });
     const data = await res.json();
     msg.style.display = 'block';
-    msg.style.color = '#3BA7A0';
+    msg.style.color = '#0F766E';
     msg.textContent = data.message || "You're in! We'll send you the best picks weekly.";
     form.reset();
   } catch (err) {
     msg.style.display = 'block';
-    msg.style.color = '#F47C6A';
+    msg.style.color = '#B83A08';
     msg.textContent = 'Something went wrong. Try again.';
   }
 }
@@ -365,22 +324,142 @@ function matchesSearch(b, q) {
 // === HOMEPAGE ===
 
 function initHomeSearch() {
-  const input = document.getElementById('search-input');
+  const form = document.getElementById('home-search');
   const results = document.getElementById('home-search-results');
-  if (!input || !results) return;
-  input.addEventListener('input', async () => {
+  if (!form || !results) return;
+  const input = document.getElementById('search-input');
+  const city = document.getElementById('search-city');
+
+  async function run() {
     const q = input.value.trim().toLowerCase();
     if (q.length < 2) { results.innerHTML = ''; return; }
     await loadBusinesses();
     if (input.value.trim().toLowerCase() !== q) return; // a newer keystroke took over
-    const found = allBusinesses.filter(b => matchesSearch(b, q)).slice(0, 12);
+    const found = allBusinesses.filter(b => (city.value === 'all' || slugify(b.city) === city.value) && matchesSearch(b, q));
+    found.sort((x, y) => (y.rating || 0) - (x.rating || 0) || (y.review_count || 0) - (x.review_count || 0));
     results.innerHTML = `
       <div class="section">
-        <div class="section-header"><h2>Search Results (${found.length})</h2></div>
-        <div class="biz-grid">${found.length ? found.map(renderBizCard).join('') :
-          '<div class="empty-state"><h3>No results</h3><p>Try a different search term.</p></div>'}</div>
+        <div class="section-header"><h2>${found.length ? `${found.length} ${found.length === 1 ? 'result' : 'results'}${found.length > 12 ? ', top 12 shown' : ''}` : 'No results'}</h2></div>
+        ${found.length ? `<div class="biz-grid">${found.slice(0, 12).map(renderBizCard).join('')}</div>` : '<p>Try a different word, a ZIP code, or another city.</p>'}
       </div>`;
+    markSaved(results);
+  }
+
+  input.addEventListener('input', run);
+  city.addEventListener('change', run);
+  form.addEventListener('submit', async e => {
+    e.preventDefault();
+    await run();
+    if (results.innerHTML) results.scrollIntoView({ behavior: 'smooth' });
   });
+}
+
+function initScrollers() {
+  document.querySelectorAll('[data-scroll]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const track = document.getElementById(btn.dataset.target);
+      track.scrollBy({ left: Number(btn.dataset.scroll) * 576, behavior: 'smooth' });
+    });
+  });
+}
+
+// === SAVED PLACES (kept in this browser only) ===
+
+function getSaved() {
+  try { return JSON.parse(localStorage.getItem('kc_saved') || '[]'); } catch (e) { return []; }
+}
+
+function markSaved(root = document) {
+  const saved = getSaved();
+  root.querySelectorAll('[data-save]').forEach(b => b.setAttribute('aria-pressed', String(saved.includes(b.dataset.save))));
+}
+
+function initSaveButtons() {
+  markSaved();
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-save]');
+    if (!btn) return;
+    const id = btn.dataset.save;
+    const saved = getSaved();
+    localStorage.setItem('kc_saved', JSON.stringify(saved.includes(id) ? saved.filter(x => x !== id) : [...saved, id]));
+    markSaved();
+  });
+}
+
+// === PROFILE PAGE ===
+
+function initVote() {
+  const btn = document.getElementById('vote-btn');
+  if (!btn) return;
+  const id = btn.dataset.vote;
+  const getVotes = () => { try { return JSON.parse(localStorage.getItem('kc_votes') || '[]'); } catch (e) { return []; } };
+  const done = () => { btn.textContent = 'You recommend this'; btn.disabled = true; };
+  if (getVotes().includes(id)) { done(); return; }
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      const res = await fetch('/api/vote', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id })
+      });
+      if (!res.ok) throw new Error(res.status);
+      const { vote_count } = await res.json();
+      localStorage.setItem('kc_votes', JSON.stringify([...getVotes(), id]));
+      document.getElementById('vote-count').textContent = `${vote_count} ${vote_count === 1 ? 'parent recommends' : 'parents recommend'} this. `;
+      done();
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = 'Not saved, try again';
+    }
+  });
+}
+
+function initShare() {
+  const btn = document.getElementById('share-btn');
+  if (!btn) return;
+  btn.addEventListener('click', async () => {
+    const url = location.origin + location.pathname;
+    try {
+      if (navigator.share) { await navigator.share({ title: document.title, url }); return; }
+      await navigator.clipboard.writeText(url);
+      btn.textContent = 'Link copied';
+    } catch (e) {} // share sheet closed
+  });
+}
+
+// "10 AM–7:30 PM", "12–5 PM" or several ranges -> [[open, close]] in minutes; null if unreadable
+function parseHoursRanges(text) {
+  if (/closed/i.test(text)) return [];
+  if (/24 hours/i.test(text)) return [[0, 1440]];
+  const ranges = [];
+  for (const part of text.split(',')) {
+    const m = part.replace(/\s+/g, ' ').match(/(\d{1,2})(?::(\d{2}))? ?(AM|PM)? ?[–-] ?(\d{1,2})(?::(\d{2}))? ?(AM|PM)/i);
+    if (!m) return null;
+    const mins = (h, min, ap) => (Number(h) % 12) * 60 + Number(min || 0) + (/pm/i.test(ap) ? 720 : 0);
+    const open = mins(m[1], m[2], m[3] || m[6]);
+    let close = mins(m[4], m[5], m[6]);
+    if (close <= open) close += 1440;
+    ranges.push([open, close]);
+  }
+  return ranges;
+}
+
+function initOpenNow() {
+  const table = document.getElementById('hours');
+  const badge = document.getElementById('open-badge');
+  if (!table || !badge) return;
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-US', {
+    timeZone: table.dataset.tz, weekday: 'long', hour: 'numeric', minute: 'numeric', hourCycle: 'h23'
+  }).formatToParts(new Date()).map(p => [p.type, p.value]));
+  const row = table.querySelector(`[data-day="${parts.weekday}"]`);
+  if (!row) return;
+  row.classList.add('today');
+  const ranges = parseHoursRanges(row.querySelector('td').textContent);
+  if (!ranges) return;
+  const now = Number(parts.hour) * 60 + Number(parts.minute);
+  const open = ranges.some(([from, to]) => now >= from && now < to);
+  badge.textContent = open ? 'Open now' : 'Closed now';
+  badge.classList.toggle('is-open', open);
+  badge.hidden = false;
 }
 
 async function initHomeNews() {
@@ -444,6 +523,7 @@ function initCategoryFilters() {
     if (count) count.textContent = `${list.length} listings${hood && hood.value !== 'all' ? ' in ' + hood.value : ''}`;
     grid.innerHTML = list.length ? list.map(renderBizCard).join('') :
       '<div class="empty-state"><h3>No listings found</h3><p>Try a different filter.</p></div>';
+    markSaved(grid);
   }
 
   if (hood) hood.addEventListener('change', apply);
@@ -455,18 +535,22 @@ function initCategoryFilters() {
 async function initSavedPage() {
   const grid = document.getElementById('saved-grid');
   if (!grid) return;
-  let ids = [];
-  try { ids = JSON.parse(localStorage.getItem('kc_saved') || '[]'); } catch (e) {}
+  const ids = getSaved();
   if (!ids.length) return; // the page already shows the empty message
   await loadBusinesses();
   const saved = allBusinesses.filter(b => ids.includes(b.id));
-  if (saved.length) grid.innerHTML = saved.map(renderBizCard).join('');
+  if (saved.length) { grid.innerHTML = saved.map(renderBizCard).join(''); markSaved(grid); }
 }
 
 // Init
 const subscribeForm = document.getElementById('subscribe-form');
 if (subscribeForm) subscribeForm.addEventListener('submit', handleSubscribe);
 initHomeSearch();
+initScrollers();
+initSaveButtons();
+initVote();
+initShare();
+initOpenNow();
 initHomeNews();
 initCategoryFilters();
 initSavedPage();

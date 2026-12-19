@@ -19,12 +19,6 @@ function slugify(text) {
   return text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
 }
 
-// Must match bizPath() in lib/shared.js
-function bizPath(biz) {
-  const cat = CATEGORIES.find(c => c.name === biz.category);
-  return `/${slugify(biz.city)}/${cat ? cat.slug : slugify(biz.category)}/${biz.slug}`;
-}
-
 function categoryFromSlug(slug) {
   return CATEGORIES.find(c => c.slug === slug);
 }

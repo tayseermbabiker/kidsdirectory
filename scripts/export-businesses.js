@@ -2,7 +2,7 @@ require('dotenv').config();
 const fetch = require('node-fetch');
 const fs = require('fs');
 const path = require('path');
-const { cleanBusiness, bizPath, isIndexable, CATEGORY_SLUGS } = require('../lib/shared');
+const { cleanBusiness, bizPath, isIndexable, isOffTopic, CATEGORY_SLUGS } = require('../lib/shared');
 
 const AIRTABLE_API_KEY = process.env.AIRTABLE_API_KEY;
 const AIRTABLE_BASE_ID = process.env.AIRTABLE_BASE_ID;
@@ -95,7 +95,7 @@ async function exportBusinesses() {
     business_type: r.fields.business_type || 'local',
     vote_count: r.fields.vote_count || 0,
     scraped_at: r.fields.scraped_at || ''
-  })});
+  })}).filter(b => !isOffTopic(b));
 
   const output = {
     success: true,
