@@ -2,6 +2,7 @@ const fetch = require('node-fetch');
 const { cleanBusiness } = require('../../lib/shared');
 const { renderCampGuide } = require('../../lib/camps');
 const { renderDaycareGuide } = require('../../lib/daycare');
+const { renderKumonGuide } = require('../../lib/kumon');
 
 // Categories whose city pages carry extra researched content around the listings.
 const CATEGORY_GUIDES = { 'summer-camps-after-school': renderCampGuide, 'daycares-preschools': renderDaycareGuide };
@@ -107,7 +108,8 @@ function introHtml(text, count) {
 }
 
 const GUIDES = [
-  { path: '/guides/frisco-tutoring', title: "Reading & Math Tutoring in Frisco: A Parent's Guide", city: 'frisco', category: 'Tutoring & Learning Centers' }
+  { path: '/guides/frisco-tutoring', title: "Reading & Math Tutoring in Frisco: A Parent's Guide", cities: ['frisco'], category: 'Tutoring & Learning Centers' },
+  { path: '/guides/kumon-cost', title: 'How Much Does Kumon Cost? Fees by Center', cities: ['plano', 'frisco', 'baltimore'], category: 'Tutoring & Learning Centers' }
 ];
 
 // Category tiles used on the homepage and city pages.
@@ -231,6 +233,7 @@ function htmlShell({ title, metaDesc, canonical, ogImage, bodyContent, jsonLdScr
         <a href="/baltimore">Baltimore</a>
         <a href="/faq">FAQ</a>
         <a href="/guides/frisco-tutoring">Frisco Tutoring Guide</a>
+        <a href="/guides/kumon-cost">Kumon Cost Guide</a>
         <a href="/saved">Saved Places</a>
       </div>
       <div class="footer-legal">
@@ -341,7 +344,7 @@ function renderCategoryPageHTML(businesses, citySlug, catSlug) {
     : INTROS[citySlug] && INTROS[citySlug][catSlug];
   const localIntro = introText ? introHtml(introText, filtered.length) : '';
 
-  const guideCallout = GUIDES.filter(g => g.city === citySlug && g.category === catName).map(g => `
+  const guideCallout = GUIDES.filter(g => g.cities.includes(citySlug) && g.category === catName).map(g => `
     <div class="section" style="padding-top:20px;padding-bottom:0;">
       <a href="${g.path}" style="display:block;max-width:760px;padding:14px 18px;background:#F0FDFA;border:1px solid #99F6E4;border-radius:10px;text-decoration:none;color:#0F766E;font-weight:600;font-size:0.95rem;">Read next: ${escHtml(g.title)} &rarr;</a>
     </div>`).join('');
@@ -424,7 +427,7 @@ function renderCityPageHTML(businesses, citySlug) {
     }
   }, breadcrumbLd([['Home', '/'], [cityName, `/${citySlug}`]])];
   const cityIntro = introHtml(INTROS[citySlug]._city, cityBiz.length);
-  const cityGuides = GUIDES.filter(g => g.city === citySlug).map(g => `
+  const cityGuides = GUIDES.filter(g => g.cities.includes(citySlug)).map(g => `
       <div class="section" style="padding-top:0;">
         <h2 style="font-size:1.15rem;font-weight:600;margin-bottom:10px;">Guides</h2>
         <p><a href="${g.path}" style="color:#0F766E;font-weight:600;">${escHtml(g.title)}</a></p>
@@ -582,12 +585,36 @@ function renderFriscoTutoringGuide(businesses) {
   return htmlShell({ title, metaDesc, canonical, bodyContent, jsonLdScripts });
 }
 
+function renderKumonGuidePage(businesses) {
+  const g = renderKumonGuide(businesses, bizPath, GUIDE_UPDATED);
+  const path = '/guides/kumon-cost';
+  return htmlShell({
+    title: g.title, metaDesc: g.metaDesc, canonical: SITE_URL + path, bodyContent: g.bodyContent,
+    jsonLdScripts: [
+      {
+        "@context": "https://schema.org", "@type": "Article", "headline": g.h1, "description": g.metaDesc,
+        "datePublished": '2026-12-20', "dateModified": '2026-12-20',
+        "author": { "@type": "Organization", "name": "KiddosCompass" },
+        "publisher": { "@type": "Organization", "name": "KiddosCompass" },
+        "mainEntityOfPage": SITE_URL + path
+      },
+      {
+        "@context": "https://schema.org", "@type": "FAQPage",
+        "mainEntity": g.faqs.map(f => ({ "@type": "Question", "name": f.q, "acceptedAnswer": { "@type": "Answer", "text": f.a } }))
+      },
+      breadcrumbLd([['Home', '/'], ['Kumon Cost', path]])
+    ]
+  });
+}
+
+const GUIDE_PAGES = { '/guides/frisco-tutoring': renderFriscoTutoringGuide, '/guides/kumon-cost': renderKumonGuidePage };
+
 // --- HANDLER ---
 exports.handler = async (event) => {
   const path = event.path.replace(/\/$/, '') || '/';
 
   // Guide pages (evergreen long-form content)
-  if (path === '/guides/frisco-tutoring') {
+  if (GUIDE_PAGES[path]) {
     try {
       const businesses = await loadBusinesses();
       return {
@@ -596,7 +623,7 @@ exports.handler = async (event) => {
           'Content-Type': 'text/html; charset=utf-8',
           'Cache-Control': 'public, max-age=3600, s-maxage=86400'
         },
-        body: renderFriscoTutoringGuide(businesses)
+        body: GUIDE_PAGES[path](businesses)
       };
     } catch (err) {
       console.error('pages.js guide error:', err);

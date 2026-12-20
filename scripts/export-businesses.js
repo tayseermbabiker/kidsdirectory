@@ -116,6 +116,7 @@ async function exportBusinesses() {
   const urls = [
     ['/', CONTENT_UPDATED],
     ['/guides/frisco-tutoring', CONTENT_UPDATED],
+    ['/guides/kumon-cost', '2026-12-20'],
     ...cities.map(c => [`/${c}`, CONTENT_UPDATED]),
     ...cities.flatMap(c => categories.map(cat => [`/${c}/${cat}`, CONTENT_UPDATED])),
     ...categories.map(cat => [`/all/${cat}`, CONTENT_UPDATED]),
