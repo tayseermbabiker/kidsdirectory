@@ -1,4 +1,6 @@
 // Rules for trusting what a lookup returned. Separate from refresh.js so they can be tested.
+const { cleanDescription } = require('../lib/shared');
+
 const STOP = new Set(['the', 'and', 'of', 'at', 'in', 'for', 'a', 'by', 'llc', 'inc', 'kids', 'children', 'childrens', 'center', 'tx', 'md', 'plano', 'frisco', 'baltimore', 'columbia', 'towson']);
 const words = s => (s || '').toLowerCase().normalize('NFKD').replace(/[’'`]/g, '').replace(/&amp;|&/g, ' ').split(/[^a-z0-9]+/).filter(Boolean);
 const keyWords = s => { const w = words(s); const k = w.filter(x => !STOP.has(x)); return new Set(k.length ? k : w); };
@@ -63,7 +65,7 @@ function siteDescription(html, name) {
       if (whole && whole[0].length >= 60) t = whole[0];
       else if (t.length > 400 || t.length < 60) continue;
     }
-    return t;
+    if (cleanDescription(t)) return t;
   }
   return '';
 }
