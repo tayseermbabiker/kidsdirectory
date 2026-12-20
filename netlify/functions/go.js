@@ -172,7 +172,8 @@ function renderProfile(f, businesses) {
     <div class="profile-cards">
       <section class="panel">
         <h2>About ${esc(f.name)}</h2>
-        <p>${esc(aboutText(f, rows, locality, state))}</p>
+        <p>${esc(aboutText(f, rows, locality, state))}</p>${(f.description || '').length >= 80 && f.website ? `
+        <p class="about-source">Description from the business.</p>` : ''}
         ${svc.tags.length ? `<div class="biz-card-tags">${svc.tags.map(t => `<span class="tag tint-${cat.tint}">${esc(t)}</span>`).join('')}</div>` : ''}
         ${f.price_note ? `<p><strong>Price guide:</strong> ${esc(f.price_note)}. ${f.price_note.startsWith('~') ? 'Estimate only; confirm' : 'Confirm'} with the business.</p>` : ''}
         <div class="panel-foot">

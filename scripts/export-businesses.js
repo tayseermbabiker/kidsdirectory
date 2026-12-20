@@ -47,6 +47,15 @@ function toCounty(name) {
   return '';
 }
 
+// Places the weekly refresh found marked "Permanently closed" on Google Maps.
+const STATE_PATH = path.join(__dirname, '..', 'scrapers', 'refresh-state.json');
+const STATE = fs.existsSync(STATE_PATH) ? JSON.parse(fs.readFileSync(STATE_PATH, 'utf8')) : {};
+const isClosed = biz => (STATE[biz.id] || {}).status === 'closed';
+
+// Our own saved copy wins: Google photo links expire.
+const LISTINGS = path.join(__dirname, '..', 'public', 'images', 'listings');
+const imageFor = r => (fs.existsSync(path.join(LISTINGS, `${r.id}.jpg`)) ? `/images/listings/${r.id}.jpg` : upgradeGoogleImage(r.fields.image_url || ''));
+
 async function exportBusinesses() {
   console.log('Exporting businesses from Airtable...');
   const records = [];
@@ -78,7 +87,7 @@ async function exportBusinesses() {
     phone: r.fields.phone || '',
     website: r.fields.website || '',
     description: r.fields.description || '',
-    image_url: upgradeGoogleImage(r.fields.image_url || ''),
+    image_url: imageFor(r),
     rating: r.fields.rating || null,
     review_count: r.fields.review_count || null,
     price_range: r.fields.price_range || '',
@@ -95,7 +104,7 @@ async function exportBusinesses() {
     business_type: r.fields.business_type || 'local',
     vote_count: r.fields.vote_count || 0,
     scraped_at: r.fields.scraped_at || ''
-  })}).filter(b => !isOffTopic(b));
+  })}).filter(b => !isOffTopic(b) && !isClosed(b));
 
   const output = {
     success: true,

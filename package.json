@@ -4,8 +4,8 @@
   "description": "Kids services directory for Plano/Frisco, TX",
   "scripts": {
     "scrape": "node scrapers/run-all.js",
+    "refresh": "node scrapers/refresh.js",
     "scrape:maps": "node scrapers/google-maps.js",
-    "scrape:enrich": "node scrapers/enrich-businesses.js",
     "scrape:youtube": "node scrapers/youtube-reviews.js",
     "export": "node scripts/export-businesses.js",
     "scrape:tutoring": "node scrapers/yelp-tutoring.js",

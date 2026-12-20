@@ -1,0 +1,64 @@
+name: Refresh listings
+
+# Checks a batch of existing listings every week (oldest first), saves new photos,
+# and publishes the result. See scrapers/refresh.js.
+on:
+  schedule:
+    # Every Wednesday at 9AM UTC, clear of the daily news job
+    - cron: '0 9 * * 3'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'How long to work, in minutes (max 90)'
+        default: '25'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-listings
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04  # Playwright has no build for ubuntu-26.04 (what "latest" now means)
+    timeout-minutes: 110
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install chromium --with-deps
+
+      - name: Refresh listings
+        env:
+          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
+          AIRTABLE_BASE_ID: ${{ secrets.AIRTABLE_BASE_ID }}
+          MINUTES: ${{ inputs.minutes || '25' }}
+        run: node scrapers/refresh.js --minutes "$MINUTES"
+
+      # These run even if the refresh stopped early: whatever it finished is worth keeping.
+      - name: Export listings and sitemap
+        if: ${{ !cancelled() }}
+        env:
+          AIRTABLE_API_KEY: ${{ secrets.AIRTABLE_API_KEY }}
+          AIRTABLE_BASE_ID: ${{ secrets.AIRTABLE_BASE_ID }}
+        run: npm run export
+
+      - name: Commit and push
+        if: ${{ !cancelled() }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add public/businesses.json public/sitemap.xml public/images/listings scrapers/refresh-state.json
+          git diff --staged --quiet && exit 0
+          git commit -m "Refresh listings $(date -u +%Y-%m-%d)"
+          git pull --rebase -X theirs
+          git push

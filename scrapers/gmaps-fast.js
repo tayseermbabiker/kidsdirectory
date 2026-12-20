@@ -1,7 +1,7 @@
 /**
  * FAST Google Maps scraper — listing pages only, no detail visits
  * Pushes after each search query for reliability
- * Detail enrichment done separately by enrich-businesses.js
+ * Detail enrichment done separately by refresh.js
  */
 require('dotenv').config();
 const { slugify, sleep, pushToAirtable, launchBrowser } = require('./utils');

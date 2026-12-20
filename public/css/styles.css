@@ -702,3 +702,5 @@ img { max-width: 100%; display: block; }
   .camp-table td { margin-top: 8px; }
   .camp-table td::before { content: attr(data-label) ': '; font-weight: 600; color: var(--navy); }
 }
+
+.about-source { font-size: 0.85rem; color: var(--text-light, #5b6478); margin-top: 6px; }
