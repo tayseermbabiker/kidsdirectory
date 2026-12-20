@@ -2,10 +2,11 @@ const fetch = require('node-fetch');
 const { cleanBusiness } = require('../../lib/shared');
 const { renderCampGuide } = require('../../lib/camps');
 const { renderDaycareGuide } = require('../../lib/daycare');
+const { renderPartyGuide } = require('../../lib/party');
 const { renderKumonGuide } = require('../../lib/kumon');
 
 // Categories whose city pages carry extra researched content around the listings.
-const CATEGORY_GUIDES = { 'summer-camps-after-school': renderCampGuide, 'daycares-preschools': renderDaycareGuide };
+const CATEGORY_GUIDES = { 'summer-camps-after-school': renderCampGuide, 'daycares-preschools': renderDaycareGuide, 'birthday-party-venues': renderPartyGuide };
 const { bizPath, renderBizCard, catIcon, CATS } = require('../../public/js/card');
 const { notFound, redirect } = require('../../lib/responses');
 const INTROS = require('../../lib/intros');

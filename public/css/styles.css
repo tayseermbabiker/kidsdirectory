@@ -690,13 +690,15 @@ img { max-width: 100%; display: block; }
 .camp-table tbody th { width: 38%; font-weight: 700; color: var(--navy); }
 .camp-table tbody th span { display: block; font-weight: 400; color: #414A66; margin-top: 2px; }
 .camp-table td { width: 21%; }
+.party-table tbody th { width: 30%; }
+.party-table td { width: 17.5%; }
 #listings, #prices, #planning { scroll-margin-top: 80px; }
 @media (max-width: 768px) {
   .key-dates div { grid-template-columns: 1fr; gap: 2px; }
   .camp-table thead { display: none; }
   .camp-table, .camp-table tbody, .camp-table tr, .camp-table th, .camp-table td { display: block; }
   .camp-table tr { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin-bottom: 12px; }
-  .camp-table tbody th, .camp-table td { width: auto; padding: 0; border: none; }
+  .camp-table tbody th, .camp-table td, .party-table tbody th, .party-table td { width: auto; padding: 0; border: none; }
   .camp-table td { margin-top: 8px; }
   .camp-table td::before { content: attr(data-label) ': '; font-weight: 600; color: var(--navy); }
 }
